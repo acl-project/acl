@@ -336,8 +336,7 @@ mod tests {
             .expect("failed to load or recommended");
         assert!(config_path.exists());
 
-        let mut expected = LauncherConfig::recommended();
-        expected.search_java(None);
+        let expected = LauncherConfig::recommended();
 
         assert_eq!(loaded, expected);
 
@@ -408,9 +407,13 @@ mod tests {
     }
 
     #[test]
-    fn test_search_java_preserves_explicit_default_java() {
+    fn test_search_java_preserves_existing_default_java() {
+        let temp = TempDirGuard::new("preserve_default_java");
+        let fake_java = temp.path().join("java");
+        fs::write(&fake_java, b"").expect("failed to create mock java file");
+
         let mock_java = JavaInstallation {
-            path: PathBuf::from("/mock/custom/java"),
+            path: fake_java,
             info: crate::java::JavaInfo {
                 version: "17.0.1".to_string(),
                 major_version: 17,
@@ -426,5 +429,26 @@ mod tests {
 
         config.search_java(None);
         assert_eq!(config.default_java, Some(mock_java));
+    }
+
+    #[test]
+    fn test_search_java_clears_missing_default_java() {
+        let mock_java = JavaInstallation {
+            path: PathBuf::from("/mock/nonexistent/custom/java"),
+            info: crate::java::JavaInfo {
+                version: "17.0.1".to_string(),
+                major_version: 17,
+                vendor: Some("CustomVendor".to_string()),
+                is_64bit: true,
+            },
+            source: java::JavaSource::Discovered,
+        };
+        let mut config = LauncherConfig {
+            default_java: Some(mock_java),
+            ..Default::default()
+        };
+
+        config.search_java(None);
+        assert_eq!(config.default_java, None);
     }
 }

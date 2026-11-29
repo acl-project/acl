@@ -370,7 +370,8 @@ async fn install_game_core(
         && let Some(modern) = &ctx.modern
     {
         let java = launch::select_java(instance, &env.global_config, &metadata)
-            .map_err(|e| e.to_i18n())?;
+            .map_err(|e| e.to_i18n())?
+            .into_java();
 
         modern
             .run_processors(

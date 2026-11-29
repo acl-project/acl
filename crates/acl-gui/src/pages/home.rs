@@ -337,7 +337,8 @@ impl HomePage {
         // Validate and select a matching Java runtime.
         let _ = out.send(HomeCmdOutput::StageChanged(LaunchStage::CheckingJava));
         let java = launch::select_java(&instance, &global_config, &metadata)
-            .map_err(|e| t!("launch-error-java", "Java error: {e}", e = e))?;
+            .map_err(|e| t!("launch-error-java", "Java error: {e}", e = e))?
+            .into_java();
 
         // Validate and concurrently compare all files (client.jar, libraries, assets).
         let _ = out.send(HomeCmdOutput::StageChanged(LaunchStage::CheckingIntegrity));
