@@ -13,7 +13,10 @@ use std::{
 use serde::{Deserialize, Serialize};
 use tracing::debug;
 
-use crate::error::{CoreError, Result};
+use crate::{
+    error::{CoreError, Result},
+    java::download::JavaProvider,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum ManagedJavaVersion {
@@ -264,7 +267,10 @@ pub fn discover_java_installations(runtimes_dir: Option<&Path>) -> Vec<JavaInsta
     let mut javas = Vec::new();
 
     if let Some(runtimes_dir) = runtimes_dir {
-        javas.extend(java_from_dir(&mut seen, runtimes_dir, JavaSource::Managed));
+        for provider in JavaProvider::ALL {
+            let scan_dir = runtimes_dir.join(provider.as_str());
+            javas.extend(java_from_dir(&mut seen, &scan_dir, JavaSource::Managed));
+        }
     }
 
     javas.append(&mut java_from_pattern(&mut seen));

@@ -3,9 +3,18 @@
 
 use std::{path::PathBuf, sync::Arc};
 
-use acl_common::fs::TempDirGuard;
+use acl_common::{
+    download::{Checksum, download_file},
+    fs::TempDirGuard,
+};
 use acl_core::{
-    CoreError, Instance, LauncherConfig, LauncherDirs, ModLoader, launch,
+    CoreError, Instance, LauncherConfig, LauncherDirs, ModLoader,
+    java::{
+        JavaInstallation, JavaSource, ManagedJavaVersion,
+        download::{JavaProvider, extract_java, fetch_package},
+        probe_java_with_source,
+    },
+    launch,
     manager::InstanceManager,
     task::{ProgressUnit, TaskId, TaskManager},
 };
@@ -841,6 +850,111 @@ pub fn spawn_asset_download(
             }
         },
     );
+}
+
+fn sanitize_runtime_dir_name(raw: &str) -> String {
+    raw.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '+') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+pub fn spawn_java_install(
+    tasks: &Arc<TaskManager>,
+    version: ManagedJavaVersion,
+    provider: JavaProvider,
+    ctx: InstallContext,
+    sender: relm4::Sender<AppMsg>,
+) {
+    const STAGE_METADATA: usize = 0;
+    const STAGE_DOWNLOAD: usize = 1;
+    const STAGE_EXTRACT: usize = 2;
+
+    let stage_labels = vec![
+        t!("install-stage-fetching-metadata", "Fetching metadata"),
+        t!("install-stage-downloading-java", "Downloading Java runtime"),
+        t!("install-stage-extracting-java", "Extracting Java runtime"),
+    ];
+
+    let title = t!(
+        "tasks-install-java",
+        "Install Java {major} ({provider})",
+        major = version.major(),
+        provider = provider.as_str()
+    );
+
+    let InstallContext {
+        client,
+        bulk_client,
+        dirs,
+        config,
+        ..
+    } = ctx;
+
+    tasks.submit(title, stage_labels, move |task_id, task_mgr| {
+        let client = client.clone();
+        let bulk_client = bulk_client.clone();
+        let dirs = dirs.clone();
+        let config = Arc::clone(&config);
+        let sender = sender.clone();
+
+        async move {
+            task_mgr.start_stage(task_id, STAGE_METADATA);
+            let pkg = fetch_package(&client, version, provider)
+                .await
+                .map_err(|e| e.to_i18n())?;
+
+            let dir_name = sanitize_runtime_dir_name(&pkg.version);
+            let target_dir = dirs.runtimes_dir().join(provider.as_str()).join(dir_name);
+
+            task_mgr.start_stage(task_id, STAGE_DOWNLOAD);
+            let temp = TempDirGuard::create_in_temp(&format!("acl-java-{}", version.major()))
+                .map_err(|e| e.to_string())?;
+            let archive_path = temp.path().join("runtime.tar.gz");
+            let reporter = task_mgr.stage_reporter(task_id, STAGE_DOWNLOAD);
+
+            download_file(
+                &bulk_client,
+                &pkg.url,
+                &archive_path,
+                pkg.size,
+                pkg.sha256.map(Checksum::Sha256),
+                Some(&reporter),
+            )
+            .await
+            .map_err(|e| e.to_i18n())?;
+
+            task_mgr.start_stage(task_id, STAGE_EXTRACT);
+            let java =
+                tokio::task::spawn_blocking(move || -> acl_core::Result<JavaInstallation> {
+                    let _temp = temp;
+                    let java_bin = extract_java(&archive_path, &target_dir)?;
+                    probe_java_with_source(&java_bin, JavaSource::Managed)
+                })
+                .await
+                .map_err(|e| e.to_string())?
+                .map_err(|e| e.to_i18n())?;
+
+            let mut cfg = config.write();
+            cfg.add_java(java);
+            if let Err(err) = cfg.save(&dirs.config_file()) {
+                warn!("Failed to save config after Java install: {err}");
+            }
+            drop(cfg);
+
+            let _ = sender.send(AppMsg::ShowToast(t!(
+                "java-install-success",
+                "Java {major} installed",
+                major = version.major()
+            )));
+
+            Ok(())
+        }
+    });
 }
 
 #[cfg(test)]

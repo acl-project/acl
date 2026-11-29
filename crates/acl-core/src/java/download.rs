@@ -22,6 +22,8 @@ pub enum JavaProvider {
 }
 
 impl JavaProvider {
+    pub const ALL: [Self; 2] = [Self::Temurin, Self::Zulu];
+
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Temurin => "temurin",
@@ -276,7 +278,7 @@ pub async fn fetch_package(
     }
 }
 
-pub async fn extract_java(archive_path: &Path, target_dir: &Path) -> Result<PathBuf> {
+pub fn extract_java(archive_path: &Path, target_dir: &Path) -> Result<PathBuf> {
     let parent = target_dir
         .parent()
         .ok_or_else(|| CoreError::JavaExtractFailed {
