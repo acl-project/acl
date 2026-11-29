@@ -203,7 +203,7 @@ async fn fetch_zulu(client: &reqwest::Client, version: ManagedJavaVersion) -> Re
     let libc = Libc::current();
 
     let os = match libc {
-        Libc::Glibc => "linux",
+        Libc::Glibc => "linux_glibc",
         Libc::Musl => "linux_musl",
     };
     let major = version.major().to_string();
@@ -221,6 +221,7 @@ async fn fetch_zulu(client: &reqwest::Client, version: ManagedJavaVersion) -> Re
                 ("latest", "true"),
                 ("release_status", "ga"),
                 ("availability_types", "CA"),
+                ("crac_supported", "false"), // CRaC is not required, as Minecraft does not use this feature.
             ])
             .send()
             .await

@@ -28,7 +28,8 @@ struct JavaRow {
     version: ManagedJavaVersion,
     row: adw::ActionRow,
     status_label: gtk::Label,
-    action_button: gtk::Button,
+    installed_icon: gtk::Image,
+    download_button: gtk::Button,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -170,18 +171,15 @@ impl JavaPage {
                 }
             }
 
-            item.action_button.set_sensitive(!installed_current);
-            if installed_current {
-                item.action_button.set_icon_name("object-select-symbolic");
-                item.action_button.set_tooltip_text(Some(&t!(
-                    "download-java-installed-tooltip",
-                    "Already installed from this source"
-                )));
-            } else {
-                item.action_button.set_icon_name("folder-download-symbolic");
-                item.action_button
-                    .set_tooltip_text(Some(&t!("download-java-download-tooltip", "Download")));
-            }
+            item.installed_icon.set_visible(installed_current);
+            item.installed_icon.set_tooltip_text(Some(&t!(
+                "download-java-installed-tooltip",
+                "Already installed from this source"
+            )));
+
+            item.download_button.set_visible(!installed_current);
+            item.download_button
+                .set_label(&t!("download-java-button-download", "Download"));
         }
     }
 }
@@ -262,18 +260,22 @@ impl SimpleComponent for JavaPage {
             suffix.set_valign(gtk::Align::Center);
 
             let status_label = gtk::Label::new(None);
-            let action_button = gtk::Button::builder()
-                .css_classes(["flat"])
+            let installed_icon = gtk::Image::builder()
+                .icon_name("object-select-symbolic")
+                .css_classes(["success"])
                 .valign(gtk::Align::Center)
                 .build();
 
+            let download_button = gtk::Button::builder().valign(gtk::Align::Center).build();
+
             let sender_c = sender.clone();
-            action_button.connect_clicked(move |_| {
+            download_button.connect_clicked(move |_| {
                 sender_c.input(JavaInput::Install(version));
             });
 
             suffix.append(&status_label);
-            suffix.append(&action_button);
+            suffix.append(&installed_icon);
+            suffix.append(&download_button);
             row.add_suffix(&suffix);
             widgets.java_group.add(&row);
 
@@ -281,7 +283,8 @@ impl SimpleComponent for JavaPage {
                 version,
                 row,
                 status_label,
-                action_button,
+                installed_icon,
+                download_button,
             });
         }
 
