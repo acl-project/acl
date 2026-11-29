@@ -1,12 +1,11 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use acl_common::Language;
 use acl_common::string::{format_env_vars, parse_env_vars};
-use acl_core::LauncherConfig;
+use acl_core::{LauncherConfig, LauncherDirs};
 use acl_minecraft::DownloadSource;
 use libadwaita::prelude::*;
 use relm4::{ComponentParts, SimpleComponent};
@@ -16,9 +15,16 @@ use tracing::error;
 use crate::i18n::apply_language;
 use crate::t;
 use acl_core::system::memory_info;
+
+#[derive(Debug, Clone)]
+pub struct SettingsInit {
+    pub config: Arc<SharedState<LauncherConfig>>,
+    pub dirs: LauncherDirs,
+}
+
 pub struct SettingsPage {
     config: Arc<SharedState<LauncherConfig>>,
-    config_path: PathBuf,
+    dirs: LauncherDirs,
     java_model: gtk::StringList,
     language_model: gtk::StringList,
     /// Set when max memory changes; cleared after it has been persisted.
@@ -54,7 +60,7 @@ pub enum SettingsInput {
 
 impl SettingsPage {
     fn save_config(&self, sender: &ComponentSender<Self>) {
-        if let Err(err) = self.config.read().save(&self.config_path) {
+        if let Err(err) = self.config.read().save(&self.dirs.config_file()) {
             error!("Failed to save configuration: {err}");
             let msg = t!(
                 "settings-error-save-configuration",
@@ -138,7 +144,7 @@ impl SettingsPage {
 
 #[relm4::component(pub)]
 impl SimpleComponent for SettingsPage {
-    type Init = (Arc<SharedState<LauncherConfig>>, PathBuf);
+    type Init = SettingsInit;
     type Output = SettingsOutput;
     type Input = SettingsInput;
 
@@ -428,7 +434,7 @@ impl SimpleComponent for SettingsPage {
     }
 
     fn init(
-        (config, config_path): Self::Init,
+        init: Self::Init,
         root: Self::Root,
         sender: relm4::prelude::ComponentSender<Self>,
     ) -> relm4::prelude::ComponentParts<Self> {
@@ -442,11 +448,12 @@ impl SimpleComponent for SettingsPage {
                 .collect::<Vec<_>>(),
         );
 
-        config.subscribe(sender.input_sender(), |_| SettingsInput::Refresh);
+        init.config
+            .subscribe(sender.input_sender(), |_| SettingsInput::Refresh);
 
         let mut model = SettingsPage {
-            config,
-            config_path,
+            config: init.config,
+            dirs: init.dirs,
             java_model: java_model.clone(),
             language_model: language_model.clone(),
             max_memory_dirty: false,
@@ -501,7 +508,9 @@ impl SimpleComponent for SettingsPage {
                 drop(cfg);
             }
             SettingsInput::ScanJava => {
-                self.config.write().search_java();
+                self.config
+                    .write()
+                    .search_java(Some(&self.dirs.runtimes_dir()));
                 self.refresh_java_model();
                 let _ = sender.output(SettingsOutput::ShowToast(t!(
                     "settings-toast-refresh-java",
@@ -559,8 +568,10 @@ impl SimpleComponent for SettingsPage {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
-    use acl_core::java::{JavaInfo, JavaInstallation};
+    use acl_core::java::{self, JavaInfo, JavaInstallation};
 
     fn make_mock_java(path: &str, major_version: u32) -> JavaInstallation {
         JavaInstallation {
@@ -571,6 +582,7 @@ mod tests {
                 vendor: Some("MockVendor".to_string()),
                 is_64bit: true,
             },
+            source: java::JavaSource::Discovered,
         }
     }
 

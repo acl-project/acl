@@ -50,6 +50,7 @@ impl LauncherDirs {
             &self.instances_dir(),
             &self.libraries_dir(),
             &self.versions_dir(),
+            &self.runtimes_dir(),
         ];
 
         for dir in dirs {
@@ -119,6 +120,11 @@ impl LauncherDirs {
     /// Path to the accounts storage file (`accounts.toml`).
     pub fn accounts_file(&self) -> PathBuf {
         self.config_dir.join("accounts.toml")
+    }
+
+    /// Path to the directory where the launcher installs Java environments.
+    pub fn runtimes_dir(&self) -> PathBuf {
+        self.data_dir.join("runtimes")
     }
 }
 

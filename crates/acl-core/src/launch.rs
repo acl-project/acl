@@ -523,7 +523,7 @@ pub fn suggested_max_memory_mb(available_bytes: u64, is_64bit: bool) -> Option<u
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::java::JavaInfo;
+    use crate::java::{self, JavaInfo};
     use acl_minecraft::{
         ArgumentEntry, Arguments, AssetIndexInfo, DownloadFile, JavaVersionInfo, VersionDownloads,
         VersionMetadata, VersionType,
@@ -539,6 +539,7 @@ mod tests {
                 vendor: Some("Adoptium".to_string()),
                 is_64bit: true,
             },
+            source: java::JavaSource::Discovered,
         }
     }
 
@@ -641,6 +642,7 @@ mod tests {
                 vendor: None,
                 is_64bit: true,
             },
+            source: java::JavaSource::Discovered,
         };
         let access_token = "0".to_string();
 
@@ -732,6 +734,7 @@ mod tests {
                 vendor: None,
                 is_64bit: true,
             },
+            source: java::JavaSource::Discovered,
         };
         let access_token = "mock_msa_access_token_xyz".to_string();
 
@@ -793,6 +796,7 @@ mod tests {
                 vendor: None,
                 is_64bit: true,
             },
+            source: java::JavaSource::Discovered,
         };
         let access_token = "0".to_string();
 
@@ -862,6 +866,7 @@ mod tests {
                 vendor: None,
                 is_64bit: true,
             },
+            source: java::JavaSource::Discovered,
         };
         let access_token = "0".to_string();
 
@@ -930,6 +935,7 @@ mod tests {
                 vendor: None,
                 is_64bit: true,
             },
+            source: java::JavaSource::Discovered,
         };
         let access_token = "0".to_string();
 
@@ -971,6 +977,7 @@ mod tests {
                 vendor: None,
                 is_64bit: true,
             },
+            source: java::JavaSource::Discovered,
         };
         let access_token = "0".to_string();
 

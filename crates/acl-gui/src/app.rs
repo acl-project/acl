@@ -22,7 +22,7 @@ use crate::{
             InstanceDetail, InstanceDetailInit, InstanceDetailInput, InstanceDetailOutput,
         },
         instances::{InstancesInit, InstancesPage, InstancesPageOutput},
-        settings::{SettingsOutput, SettingsPage},
+        settings::{SettingsInit, SettingsOutput, SettingsPage},
         tasks::{TasksInit, TasksPage},
     },
     skin::SkinCache,
@@ -519,7 +519,10 @@ impl SimpleComponent for AppModel {
             });
 
         let settings_page = SettingsPage::builder()
-            .launch((Arc::clone(&config_state), dirs.config_file()))
+            .launch(SettingsInit {
+                config: Arc::clone(&config_state),
+                dirs: dirs.clone(),
+            })
             .forward(sender.input_sender(), |msg| match msg {
                 SettingsOutput::ShowToast(message) => AppMsg::ShowToast(message),
             });

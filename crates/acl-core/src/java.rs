@@ -2,17 +2,62 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     env, fs,
     path::{Path, PathBuf},
     process::Command,
 };
 
-use glob::glob;
 use serde::{Deserialize, Serialize};
 use tracing::debug;
 
 use crate::error::{CoreError, Result};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum ManagedJavaVersion {
+    Java8 = 8,
+    Java17 = 17,
+    Java21 = 21,
+    Java25 = 25,
+}
+
+impl ManagedJavaVersion {
+    pub const ALL: [Self; 4] = [Self::Java8, Self::Java17, Self::Java21, Self::Java25];
+
+    pub const fn major(self) -> u32 {
+        self as u32
+    }
+
+    /// Maps the Java major version required by the game metadata to the managed LTS version to be provided.
+    pub const fn from_required_major(required: u32) -> Option<Self> {
+        match required {
+            0..=8 => Some(Self::Java8),
+            9..=17 => Some(Self::Java17),
+            18..=21 => Some(Self::Java21),
+            22..=25 => Some(Self::Java25),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum JavaSource {
+    #[default]
+    Discovered,
+    Imported,
+    Managed,
+}
+
+impl JavaSource {
+    const fn priority(self) -> u8 {
+        match self {
+            Self::Discovered => 0,
+            Self::Imported => 1,
+            Self::Managed => 2,
+        }
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct JavaInfo {
@@ -31,6 +76,8 @@ pub struct JavaInstallation {
     /// Path to the `java` executable binary.
     pub path: PathBuf,
     pub info: JavaInfo,
+    #[serde(default)]
+    pub source: JavaSource,
 }
 
 impl JavaInfo {
@@ -91,6 +138,10 @@ impl JavaInfo {
 }
 
 pub fn probe_java(java_path: &Path) -> Result<JavaInstallation> {
+    probe_java_with_source(java_path, JavaSource::Discovered)
+}
+
+pub fn probe_java_with_source(java_path: &Path, source: JavaSource) -> Result<JavaInstallation> {
     let output = Command::new(java_path)
         .args(["-XshowSettings:properties", "-version"])
         .output()
@@ -117,10 +168,15 @@ pub fn probe_java(java_path: &Path) -> Result<JavaInstallation> {
     Ok(JavaInstallation {
         path: java_path.to_path_buf(),
         info,
+        source,
     })
 }
 
-fn try_add(path: &Path, seen: &mut HashSet<PathBuf>) -> Option<JavaInstallation> {
+fn try_add(
+    path: &Path,
+    seen: &mut HashSet<PathBuf>,
+    source: JavaSource,
+) -> Option<JavaInstallation> {
     if !path.is_file() {
         return None;
     }
@@ -131,24 +187,48 @@ fn try_add(path: &Path, seen: &mut HashSet<PathBuf>) -> Option<JavaInstallation>
         return None;
     }
 
-    probe_java(&path).ok()
+    probe_java_with_source(&path, source).ok()
+}
+
+fn java_from_dir(
+    seen: &mut HashSet<PathBuf>,
+    dir: &Path,
+    source: JavaSource,
+) -> Vec<JavaInstallation> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+
+    let mut javas = Vec::new();
+    for entry in entries.flatten() {
+        let java_path = entry.path().join("bin").join("java");
+        if let Some(java) = try_add(&java_path, seen, source) {
+            javas.push(java);
+        }
+    }
+    javas
 }
 
 fn java_from_pattern(seen: &mut HashSet<PathBuf>) -> Vec<JavaInstallation> {
-    let mut javas = Vec::new();
-    for pattern in [
-        "/usr/lib/jvm/*/bin/java",
-        "/usr/java/*/bin/java",
-        "/opt/java/*/bin/java",
-        "/opt/jdk/*/bin/java",
-    ] {
-        for java_path in glob(pattern).into_iter().flatten().flatten() {
-            if let Some(java) = try_add(&java_path, seen) {
-                javas.push(java);
-            }
-        }
+    let mut dirs = vec![
+        PathBuf::from("/usr/lib/jvm"),
+        PathBuf::from("/usr/java"),
+        PathBuf::from("/usr/lib64/jvm"),
+        PathBuf::from("/opt/java"),
+        PathBuf::from("/opt/jdk"),
+    ];
+
+    if let Some(home) = env::var_os("HOME") {
+        let home = PathBuf::from(home);
+        dirs.push(home.join(".jdks"));
+        dirs.push(home.join(".sdkman/candidates/java"));
+        dirs.push(home.join(".local/share/mise/installs/java"));
     }
 
+    let mut javas = Vec::new();
+    for dir in dirs {
+        javas.extend(java_from_dir(seen, &dir, JavaSource::Discovered));
+    }
     javas
 }
 
@@ -157,7 +237,7 @@ fn java_from_home(seen: &mut HashSet<PathBuf>) -> Option<JavaInstallation> {
     let home = PathBuf::from(raw);
 
     let java_path = home.join("bin").join("java");
-    try_add(&java_path, seen)
+    try_add(&java_path, seen, JavaSource::Discovered)
 }
 
 fn java_from_path(seen: &mut HashSet<PathBuf>) -> Vec<JavaInstallation> {
@@ -167,7 +247,7 @@ fn java_from_path(seen: &mut HashSet<PathBuf>) -> Vec<JavaInstallation> {
         for p in env::split_paths(&path) {
             let path = p.join("java");
 
-            if let Some(java) = try_add(&path, seen) {
+            if let Some(java) = try_add(&path, seen, JavaSource::Discovered) {
                 vec.push(java);
             }
         }
@@ -175,10 +255,15 @@ fn java_from_path(seen: &mut HashSet<PathBuf>) -> Vec<JavaInstallation> {
 
     vec
 }
+
 /// Search for Java by scanning common system directories and checking JAVA_HOME and PATH.
-pub fn discover_java_installations() -> Vec<JavaInstallation> {
+pub fn discover_java_installations(runtimes_dir: Option<&Path>) -> Vec<JavaInstallation> {
     let mut seen = HashSet::new();
     let mut javas = Vec::new();
+
+    if let Some(runtimes_dir) = runtimes_dir {
+        javas.extend(java_from_dir(&mut seen, runtimes_dir, JavaSource::Managed));
+    }
 
     javas.append(&mut java_from_pattern(&mut seen));
 
@@ -189,6 +274,75 @@ pub fn discover_java_installations() -> Vec<JavaInstallation> {
     javas.append(&mut java_from_path(&mut seen));
 
     javas
+}
+
+/// Sort Java installations by major version (desc), full version (desc), then path (asc).
+pub fn sort_java_installations(javas: &mut [JavaInstallation]) {
+    javas.sort_by(|a, b| {
+        b.info
+            .major_version
+            .cmp(&a.info.major_version)
+            .then_with(|| b.info.version.cmp(&a.info.version))
+            .then_with(|| a.path.cmp(&b.path))
+    });
+}
+
+/// Merge newly discovered Java installations with existing entries, preserving
+/// valid imported/managed runtimes and deduplicating by path.
+pub fn merge_java_installations(
+    existing: &[JavaInstallation],
+    discovered: Vec<JavaInstallation>,
+) -> Vec<JavaInstallation> {
+    let mut seen: HashMap<PathBuf, JavaInstallation> = HashMap::new();
+
+    // Insert freshly discovered entries first so their probed JavaInfo is preferred.
+    for java in discovered {
+        seen.entry(java.path.clone())
+            .and_modify(|cur| {
+                if java.source.priority() > cur.source.priority() {
+                    cur.source = java.source;
+                }
+            })
+            .or_insert(java);
+    }
+
+    // Preserve existing imported/managed entries that still exist on disk.
+    for java in existing {
+        if matches!(java.source, JavaSource::Imported | JavaSource::Managed) {
+            // Simply check whether the Java binary exists here.
+            if java.path.is_file() {
+                seen.entry(java.path.clone())
+                    .and_modify(|cur| {
+                        if java.source.priority() > cur.source.priority() {
+                            cur.source = java.source;
+                        }
+                    })
+                    .or_insert_with(|| java.clone());
+            }
+        }
+    }
+
+    let mut result: Vec<JavaInstallation> = seen.into_values().collect();
+
+    sort_java_installations(&mut result);
+
+    result
+}
+
+/// Imports a Java installation manually.
+pub fn import_java(input_path: &Path) -> Result<JavaInstallation> {
+    let input_path = if input_path.is_dir() {
+        input_path.join("bin").join("java")
+    } else {
+        input_path.to_path_buf()
+    };
+
+    let normal = fs::canonicalize(&input_path).map_err(|source| CoreError::Io {
+        path: input_path,
+        source,
+    })?;
+
+    probe_java_with_source(&normal, JavaSource::Imported)
 }
 
 #[cfg(test)]

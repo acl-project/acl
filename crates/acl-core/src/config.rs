@@ -118,10 +118,7 @@ impl LauncherConfig {
     pub fn load_or_recommended(path: &Path) -> Result<Self> {
         if !path.exists() {
             info!("Configuration file not found, using recommended settings");
-            let mut config: LauncherConfig = Self::recommended();
-
-            // Search for Java once during initialization.
-            config.search_java();
+            let config: LauncherConfig = Self::recommended();
 
             config.save(path)?;
             return Ok(config);
@@ -152,12 +149,23 @@ impl LauncherConfig {
     }
 
     /// Search for Java installations on the system.
-    pub fn search_java(&mut self) {
-        let java_list = java::discover_java_installations();
-        info!("Discovered {} Java installation(s)", java_list.len());
+    pub fn search_java(&mut self, runtimes_dir: Option<&Path>) {
+        let discovered = java::discover_java_installations(runtimes_dir);
+
+        info!("Discovered {} Java installation(s)", discovered.len());
+
+        let java_list = java::merge_java_installations(&self.java_list, discovered);
 
         if java_list.is_empty() {
             warn!("No valid Java installation found during discovery");
+        }
+
+        if self
+            .default_java
+            .as_ref()
+            .is_some_and(|j| !j.path.is_file())
+        {
+            self.default_java = None;
         }
 
         self.java_list = java_list;
@@ -231,6 +239,7 @@ mod tests {
                 vendor: Some("Eclipse Adoptium".to_string()),
                 is_64bit: true,
             },
+            source: java::JavaSource::Discovered,
         };
         let env_vars = BTreeMap::from([
             ("FOO".to_string(), "bar baz".to_string()),
@@ -328,7 +337,7 @@ mod tests {
         assert!(config_path.exists());
 
         let mut expected = LauncherConfig::recommended();
-        expected.search_java();
+        expected.search_java(None);
 
         assert_eq!(loaded, expected);
 
@@ -394,7 +403,7 @@ mod tests {
             ..Default::default()
         };
 
-        config.search_java();
+        config.search_java(None);
         assert_eq!(config.default_java, None);
     }
 
@@ -408,13 +417,14 @@ mod tests {
                 vendor: Some("CustomVendor".to_string()),
                 is_64bit: true,
             },
+            source: java::JavaSource::Discovered,
         };
         let mut config = LauncherConfig {
             default_java: Some(mock_java.clone()),
             ..Default::default()
         };
 
-        config.search_java();
+        config.search_java(None);
         assert_eq!(config.default_java, Some(mock_java));
     }
 }
