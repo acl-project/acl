@@ -148,17 +148,15 @@ impl LauncherConfig {
         Ok(())
     }
 
-    /// Search for Java installations on the system.
-    pub fn search_java(&mut self, runtimes_dir: Option<&Path>) {
-        let discovered = java::discover_java_installations(runtimes_dir);
-
-        info!("Discovered {} Java installation(s)", discovered.len());
-
+    /// Merges the discovered Java with the existing Java, returning `true` if the configuration changed.
+    pub fn apply_discovered_java(&mut self, discovered: Vec<JavaInstallation>) -> bool {
         let java_list = java::merge_java_installations(&self.java_list, discovered);
 
         if java_list.is_empty() {
             warn!("No valid Java installation found during discovery");
         }
+
+        let mut changed = false;
 
         if self
             .default_java
@@ -166,9 +164,35 @@ impl LauncherConfig {
             .is_some_and(|j| !j.path.is_file())
         {
             self.default_java = None;
+            changed = true;
         }
 
-        self.java_list = java_list;
+        if self.java_list != java_list {
+            changed = true;
+        }
+
+        changed
+    }
+
+    /// Search for Java installations on the system.
+    pub fn search_java(&mut self, runtimes_dir: Option<&Path>) {
+        let discovered = java::discover_java_installations(runtimes_dir);
+
+        info!("Discovered {} Java installation(s)", discovered.len());
+
+        self.apply_discovered_java(discovered);
+    }
+
+    /// Adds a Java installation if its path is not already present, keeping the list sorted.
+    /// Returns `true` if the installation was inserted, or `false` if it already exists.
+    pub fn add_java(&mut self, java: JavaInstallation) -> bool {
+        if self.java_list.iter().any(|j| j.path == java.path) {
+            return false;
+        }
+
+        self.java_list.push(java);
+        java::sort_java_installations(&mut self.java_list);
+        true
     }
 }
 

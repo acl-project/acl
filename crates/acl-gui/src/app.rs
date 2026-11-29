@@ -38,7 +38,8 @@ use relm4::{SharedState, prelude::*};
 
 use acl_auth::AccountStore;
 use acl_core::{
-    Instance, LauncherConfig, LauncherDirs, manager::InstanceManager, task::TaskManager,
+    Instance, LauncherConfig, LauncherDirs, java::JavaInstallation, manager::InstanceManager,
+    task::TaskManager,
 };
 use tracing::error;
 
@@ -196,6 +197,7 @@ pub enum AppMsg {
         launch_after: bool,
     },
     LaunchBypass(String),
+    JavaScanFinished(Vec<JavaInstallation>),
     Refresh,
     Quit,
 }
@@ -620,6 +622,14 @@ impl SimpleComponent for AppModel {
             }
         });
 
+        // Start the async task for Java scanning
+        let runtimes_dir = model.dirs.runtimes_dir();
+        let sender = sender.input_sender().clone();
+        relm4::tokio::task::spawn_blocking(move || {
+            let discovered = acl_core::java::discover_java_installations(Some(&runtimes_dir));
+            let _ = sender.send(AppMsg::JavaScanFinished(discovered));
+        });
+
         ComponentParts { model, widgets }
     }
 
@@ -785,6 +795,14 @@ impl SimpleComponent for AppModel {
                 self.current_view = AppView::Main;
                 self.current_page = NavPage::Home;
                 self.home_page.emit(HomeInput::LaunchBypass(id));
+            }
+            AppMsg::JavaScanFinished(discovered) => {
+                let mut cfg = self.config.write();
+                if cfg.apply_discovered_java(discovered)
+                    && let Err(err) = cfg.save(&self.dirs.config_file())
+                {
+                    sender.input(AppMsg::ShowToast(err.to_i18n()));
+                }
             }
         }
     }
