@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use std::path::Path;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Libc {
     Glibc,
@@ -16,4 +18,8 @@ impl Libc {
             Self::Glibc
         }
     }
+}
+
+pub fn is_flatpak() -> bool {
+    Path::new("/.flatpak-info").exists()
 }

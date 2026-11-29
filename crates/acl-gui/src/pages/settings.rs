@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use acl_common::Language;
+use acl_common::platform::is_flatpak;
 use acl_common::string::{format_env_vars, parse_env_vars};
 use acl_core::java::JavaInstallation;
 use acl_core::{LauncherConfig, LauncherDirs};
@@ -204,6 +205,10 @@ impl SimpleComponent for SettingsPage {
                     set_valign: gtk::Align::Center,
 
                     gtk::Button {
+                        // Flatpak cannot use an external Java runtime
+                        set_visible: !is_flatpak(),
+                        set_sensitive: !is_flatpak(),
+
                         set_icon_name: "list-add-symbolic",
                         add_css_class: "flat",
                         #[watch]
