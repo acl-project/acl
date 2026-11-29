@@ -3,7 +3,7 @@
 
 use std::{
     io::Write,
-    path::Path,
+    path::{Component, Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
 
@@ -40,6 +40,98 @@ pub fn write_atomic(path: impl AsRef<Path>, bytes: &[u8]) -> std::io::Result<()>
     }
 
     Ok(())
+}
+
+/// RAII guard that removes a temporary directory when dropped.
+#[derive(Debug)]
+pub struct TempDirGuard {
+    path: PathBuf,
+}
+
+impl TempDirGuard {
+    /// Takes ownership of an existing path so it is cleaned up on drop.
+    pub fn from_path(path: PathBuf) -> Self {
+        Self { path }
+    }
+
+    /// Creates a unique temporary directory under `parent`.
+    pub fn create_in(parent: &Path, prefix: &str) -> std::io::Result<Self> {
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+        let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
+
+        std::fs::create_dir_all(parent)?;
+        let path = parent.join(format!(".{prefix}-{}-{seq}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path)?;
+
+        Ok(Self { path })
+    }
+
+    /// Creates a unique temporary directory under the system temp directory.
+    pub fn create_in_temp(prefix: &str) -> std::io::Result<Self> {
+        Self::create_in(&std::env::temp_dir(), prefix)
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Drop for TempDirGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
+/// Validates that `path` is a non-empty relative path without `..`, root, or prefix components.
+/// Performs purely lexical path-component inspection without touching the filesystem or resolving symlinks.
+pub fn is_safe_relative_path(path: &Path) -> bool {
+    let mut has_normal = false;
+    for comp in path.components() {
+        match comp {
+            Component::Normal(_) => has_normal = true,
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return false,
+        }
+    }
+    has_normal
+}
+
+// Packing symlinks into an archive is a bold move, and by bold I mean terrible.
+/// Validates that a symlink or hardlink target inside an archive cannot escape the extraction root.
+pub fn is_safe_link_target(entry_path: &Path, target: &Path, is_hard_link: bool) -> bool {
+    if target.is_absolute() {
+        return false;
+    }
+
+    let mut depth: usize = if is_hard_link {
+        0
+    } else {
+        entry_path
+            .parent()
+            .map(|p| {
+                p.components()
+                    .filter(|c| matches!(c, Component::Normal(_)))
+                    .count()
+            })
+            .unwrap_or(0)
+    };
+
+    for comp in target.components() {
+        match comp {
+            Component::Normal(_) => depth = depth.saturating_add(1),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if depth == 0 {
+                    return false;
+                }
+                depth -= 1;
+            }
+            Component::RootDir | Component::Prefix(_) => return false,
+        }
+    }
+
+    true
 }
 
 #[cfg(test)]

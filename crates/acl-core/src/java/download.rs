@@ -1,9 +1,15 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use std::fs;
+use std::path::{Path, PathBuf};
+
 use acl_common::arch::Arch;
+use acl_common::fs::{TempDirGuard, is_safe_link_target, is_safe_relative_path};
 use acl_common::platform::Libc;
+use flate2::write::GzDecoder;
 use serde::Deserialize;
+use tar::{Archive, EntryType};
 
 use crate::java::ManagedJavaVersion;
 
@@ -268,4 +274,121 @@ pub async fn fetch_package(
         JavaProvider::Temurin => fetch_temurin(client, version).await,
         JavaProvider::Zulu => fetch_zulu(client, version).await,
     }
+}
+
+pub async fn extract_java(archive_path: &Path, target_dir: &Path) -> Result<PathBuf> {
+    let parent = target_dir
+        .parent()
+        .ok_or_else(|| CoreError::JavaExtractFailed {
+            reason: format!(
+                "Target directory '{}' has no parent directory",
+                target_dir.display()
+            ),
+        })?;
+
+    let guard = TempDirGuard::create_in(parent, "extract").map_err(|source| CoreError::Io {
+        path: parent.to_path_buf(),
+        source,
+    })?;
+
+    let file = fs::File::open(archive_path).map_err(|source| CoreError::Io {
+        path: archive_path.to_path_buf(),
+        source,
+    })?;
+    let mut archive = Archive::new(GzDecoder::new(file));
+    archive.set_preserve_permissions(true);
+
+    let entries = archive
+        .entries()
+        .map_err(|e| CoreError::JavaExtractFailed {
+            reason: format!("Failed to read tar entries: {e}"),
+        })?;
+
+    for entry in entries {
+        let mut entry = entry.map_err(|e| CoreError::JavaExtractFailed {
+            reason: format!("Failed to read tar entry: {e}"),
+        })?;
+
+        let entry_path = entry
+            .path()
+            .map_err(|e| CoreError::JavaExtractFailed {
+                reason: format!("Invalid tar entry path: {e}"),
+            })?
+            .into_owned();
+
+        let entry_type = entry.header().entry_type();
+        if entry_type == EntryType::Directory && entry_path == Path::new(".") {
+            continue;
+        }
+
+        if !is_safe_relative_path(&entry_path) {
+            return Err(CoreError::JavaExtractFailed {
+                reason: format!("Unsafe archive entry path: '{}'", entry_path.display()),
+            });
+        }
+
+        if matches!(entry_type, EntryType::Symlink | EntryType::Link) {
+            let link_target = entry
+                .link_name()
+                .map_err(|e| CoreError::JavaExtractFailed {
+                    reason: format!("Invalid link target in archive: {e}"),
+                })?
+                .ok_or_else(|| CoreError::JavaExtractFailed {
+                    reason: format!("Missing link target for '{}'", entry_path.display()),
+                })?;
+
+            let is_hard_link = entry_type == EntryType::Link;
+            if !is_safe_link_target(&entry_path, &link_target, is_hard_link) {
+                return Err(CoreError::JavaExtractFailed {
+                    reason: format!(
+                        "Unsafe archive link '{}' -> '{}'",
+                        entry_path.display(),
+                        link_target.display()
+                    ),
+                });
+            }
+        }
+
+        entry
+            .unpack_in(guard.path())
+            .map_err(|e| CoreError::JavaExtractFailed {
+                reason: format!("Failed to unpack '{}': {e}", entry_path.display()),
+            })?;
+    }
+
+    // Unwrap a single top-level directory (e.g. `jdk-21.0.5+11-jre/`).
+    let mut top_entries: Vec<PathBuf> = fs::read_dir(guard.path())
+        .map_err(|source| CoreError::Io {
+            path: guard.path().to_path_buf(),
+            source,
+        })?
+        .filter_map(|e| e.ok().map(|entry| entry.path()))
+        .collect();
+
+    let src_dir = if top_entries.len() == 1 && top_entries[0].is_dir() {
+        top_entries.swap_remove(0)
+    } else {
+        guard.path().to_path_buf()
+    };
+
+    if target_dir.exists() {
+        fs::remove_dir_all(target_dir).map_err(|source| CoreError::Io {
+            path: target_dir.to_path_buf(),
+            source,
+        })?;
+    }
+
+    fs::rename(&src_dir, target_dir).map_err(|source| CoreError::Io {
+        path: target_dir.to_path_buf(),
+        source,
+    })?;
+
+    let java_bin = target_dir.join("bin").join("java");
+    if !java_bin.is_file() {
+        return Err(CoreError::JavaExtractFailed {
+            reason: format!("Extracted runtime is missing '{}'", java_bin.display()),
+        });
+    }
+
+    Ok(java_bin)
 }
