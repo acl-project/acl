@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use acl_common::arch::Arch;
 use acl_common::fs::{TempDirGuard, is_safe_link_target, is_safe_relative_path};
 use acl_common::platform::Libc;
-use flate2::write::GzDecoder;
+use flate2::read::GzDecoder;
 use serde::Deserialize;
 use tar::{Archive, EntryType};
 

@@ -8,7 +8,7 @@ use crate::{
     icon_cache::IconCache,
     install::{
         InstallContext, ModpackInstallSource, spawn_asset_download, spawn_install,
-        spawn_modpack_install,
+        spawn_java_install, spawn_modpack_install,
     },
     pages::{
         accounts::{AccountsInit, AccountsOutput, AccountsPage},
@@ -38,7 +38,9 @@ use relm4::{SharedState, prelude::*};
 
 use acl_auth::AccountStore;
 use acl_core::{
-    Instance, LauncherConfig, LauncherDirs, java::JavaInstallation, manager::InstanceManager,
+    Instance, LauncherConfig, LauncherDirs,
+    java::{JavaInstallation, ManagedJavaVersion, download::JavaProvider},
+    manager::InstanceManager,
     task::TaskManager,
 };
 use tracing::error;
@@ -196,6 +198,11 @@ pub enum AppMsg {
         instance_id: String,
         launch_after: bool,
     },
+    InstallJava {
+        version: ManagedJavaVersion,
+        provider: JavaProvider,
+    },
+    OpenJavaDownload,
     LaunchBypass(String),
     JavaScanFinished(Vec<JavaInstallation>),
     Refresh,
@@ -541,6 +548,7 @@ impl SimpleComponent for AppModel {
                 config: Arc::clone(&config_state),
                 client: client.clone(),
                 cache_dir: dirs.cache_dir().to_path_buf(),
+                runtimes_dir: dirs.runtimes_dir(),
                 icon_cache,
             })
             .forward(sender.input_sender(), |msg| match msg {
@@ -548,6 +556,9 @@ impl SimpleComponent for AppModel {
                 DownloadOutput::SelectGameVersion(entry) => AppMsg::OpenVanillaInstaller(entry),
                 DownloadOutput::ShowToast(m) => AppMsg::ShowToast(m),
                 DownloadOutput::SelectAsset(item) => AppMsg::OpenAssetInstaller(item),
+                DownloadOutput::InstallJava { version, provider } => {
+                    AppMsg::InstallJava { version, provider }
+                }
             });
 
         let installer_page = InstallerPage::builder()
@@ -803,6 +814,21 @@ impl SimpleComponent for AppModel {
                 {
                     sender.input(AppMsg::ShowToast(err.to_i18n()));
                 }
+            }
+            AppMsg::InstallJava { version, provider } => {
+                spawn_java_install(
+                    &self.tasks,
+                    version,
+                    provider,
+                    self.install_context(),
+                    sender.input_sender().clone(),
+                );
+                self.current_page = NavPage::Tasks;
+                self.current_view = AppView::Main;
+            }
+            AppMsg::OpenJavaDownload => {
+                self.download_page.emit(DownloadInput::OpenJava);
+                self.current_view = AppView::Download;
             }
         }
     }

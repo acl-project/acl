@@ -852,17 +852,6 @@ pub fn spawn_asset_download(
     );
 }
 
-fn sanitize_runtime_dir_name(raw: &str) -> String {
-    raw.chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '+') {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect()
-}
 pub fn spawn_java_install(
     tasks: &Arc<TaskManager>,
     version: ManagedJavaVersion,
@@ -908,8 +897,10 @@ pub fn spawn_java_install(
                 .await
                 .map_err(|e| e.to_i18n())?;
 
-            let dir_name = sanitize_runtime_dir_name(&pkg.version);
-            let target_dir = dirs.runtimes_dir().join(provider.as_str()).join(dir_name);
+            let target_dir = dirs
+                .runtimes_dir()
+                .join(provider.as_str())
+                .join(version.major().to_string());
 
             task_mgr.start_stage(task_id, STAGE_DOWNLOAD);
             let temp = TempDirGuard::create_in_temp(&format!("acl-java-{}", version.major()))
@@ -933,6 +924,7 @@ pub fn spawn_java_install(
                 tokio::task::spawn_blocking(move || -> acl_core::Result<JavaInstallation> {
                     let _temp = temp;
                     let java_bin = extract_java(&archive_path, &target_dir)?;
+                    let java_bin = std::fs::canonicalize(&java_bin).unwrap_or(java_bin);
                     probe_java_with_source(&java_bin, JavaSource::Managed)
                 })
                 .await
