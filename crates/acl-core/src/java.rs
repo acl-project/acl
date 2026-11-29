@@ -86,7 +86,7 @@ pub struct JavaInstallation {
 }
 
 impl JavaInfo {
-    /// The input is `java -XshowSettings:properties - ￺version`
+    /// The input is `java -XshowSettings:properties -version`
     pub fn parse_from_output(path: &Path, output: &str) -> Result<Self> {
         let mut java_version = None;
         let mut spec_version = None;

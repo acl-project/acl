@@ -476,22 +476,23 @@ async fn prepare_modpack_source(
             env.task_mgr
                 .start_stage(env.task_id, STAGE_DOWNLOAD_MODPACK);
 
-            let temp_dir = std::env::temp_dir().join(format!("acl-modpack-{instance_id}"));
-            tokio::fs::create_dir_all(&temp_dir)
+            // Wrap immediately so any subsequent download/parse failure or cancellation cleans up temp_dir.
+            let prefix = format!("acl-modpack-{instance_id}");
+            let guard = TempDirGuard::create_in_temp(&prefix).map_err(|source| {
+                acl_minecraft::MinecraftError::Io {
+                    path: PathBuf::from(prefix),
+                    source,
+                }
+                .to_i18n()
+            })?;
+
+            let temp_dir = guard.path();
+
+            tokio::fs::create_dir_all(temp_dir)
                 .await
                 .map_err(|source| {
                     acl_minecraft::MinecraftError::Io {
-                        path: temp_dir.clone(),
-                        source,
-                    }
-                    .to_i18n()
-                })?;
-
-            // Wrap immediately so any subsequent download/parse failure or cancellation cleans up temp_dir.
-            let guard = TempDirGuard::create_in_temp(&format!("acl-modpack-{instance_id}"))
-                .map_err(|source| {
-                    acl_minecraft::MinecraftError::Io {
-                        path: temp_dir.clone(),
+                        path: temp_dir.to_path_buf(),
                         source,
                     }
                     .to_i18n()
@@ -873,7 +874,7 @@ pub fn spawn_java_install(
         "tasks-install-java",
         "Install Java {major} ({provider})",
         major = version.major(),
-        provider = provider.as_str()
+        provider = provider.title()
     );
 
     let InstallContext {

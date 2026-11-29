@@ -298,6 +298,9 @@ impl SimpleComponent for DownloadPage {
                 self.stack
                     .page(self.shader_page.widget())
                     .set_title(Some(&NavPage::Shader.title()));
+                self.stack
+                    .page(self.java_page.widget())
+                    .set_title(Some(&NavPage::Java.title()));
             }
             DownloadInput::SelectGameVersion(version) => {
                 let _ = sender.output(DownloadOutput::SelectGameVersion(version));

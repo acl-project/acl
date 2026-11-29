@@ -230,10 +230,6 @@ impl SimpleComponent for SettingsPage {
                     },
                 },
 
-
-
-
-
                 add = &adw::SwitchRow {
                     #[watch]
                     set_title: &t!("settings-java-auto-memory-title", "Auto Memory"),

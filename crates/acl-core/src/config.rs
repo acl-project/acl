@@ -168,6 +168,7 @@ impl LauncherConfig {
         }
 
         if self.java_list != java_list {
+            self.java_list = java_list;
             changed = true;
         }
 

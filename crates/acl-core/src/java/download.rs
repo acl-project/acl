@@ -19,6 +19,7 @@ use crate::{CoreError, Result};
 pub enum JavaProvider {
     Temurin,
     Zulu,
+    // We don't want to support the Microsoft JDK used by Mojang because their API is terrible.
 }
 
 impl JavaProvider {
@@ -28,6 +29,13 @@ impl JavaProvider {
         match self {
             Self::Temurin => "temurin",
             Self::Zulu => "zulu",
+        }
+    }
+
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Temurin => "Temurin",
+            Self::Zulu => "Zulu",
         }
     }
 }
@@ -374,6 +382,14 @@ pub fn extract_java(archive_path: &Path, target_dir: &Path) -> Result<PathBuf> {
         guard.path().to_path_buf()
     };
 
+    // Verify the Java binary after extraction.
+    let java_bin = src_dir.join("bin").join("java");
+    if !java_bin.is_file() {
+        return Err(CoreError::JavaExtractFailed {
+            reason: format!("Extracted runtime is missing '{}'", java_bin.display()),
+        });
+    }
+
     if target_dir.exists() {
         fs::remove_dir_all(target_dir).map_err(|source| CoreError::Io {
             path: target_dir.to_path_buf(),
@@ -386,6 +402,7 @@ pub fn extract_java(archive_path: &Path, target_dir: &Path) -> Result<PathBuf> {
         source,
     })?;
 
+    // Re-verify that the Java binary exists after moving.
     let java_bin = target_dir.join("bin").join("java");
     if !java_bin.is_file() {
         return Err(CoreError::JavaExtractFailed {

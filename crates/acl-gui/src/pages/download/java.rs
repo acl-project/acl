@@ -217,13 +217,13 @@ impl SimpleComponent for JavaPage {
                     #[wrap(Clone::clone)]
                     add = &adw::Toggle {
                         set_name: Some(JavaProvider::Temurin.as_str()),
-                        set_label: Some("Temurin"),
+                        set_label: Some(JavaProvider::Temurin.title()),
                     },
 
                     #[wrap(Clone::clone)]
                     add = &adw::Toggle {
                         set_name: Some(JavaProvider::Zulu.as_str()),
-                        set_label: Some("Zulu"),
+                        set_label: Some(JavaProvider::Zulu.title()),
                     },
 
                     set_active_name: Some(JavaProvider::Temurin.as_str()),
