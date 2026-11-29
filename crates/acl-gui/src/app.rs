@@ -503,6 +503,7 @@ impl SimpleComponent for AppModel {
                     instance_id,
                     launch_after,
                 },
+                HomeOutput::OpenJavaDownload => AppMsg::OpenJavaDownload,
             });
         let instances_page = InstancesPage::builder()
             .launch(InstancesInit {
