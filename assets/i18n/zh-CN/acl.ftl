@@ -177,6 +177,18 @@ download-browser-sort-relevance = 相关度
 download-browser-sort-updated = 最近更新
 # Source: Retry
 download-button-retry = 重试
+
+# Source: Checksum mismatch for '{ $path }': expected { $expected }, got { $actual }
+# download-error-checksum-mismatch = Checksum mismatch for '{ $path }': expected { $expected }, got { $actual }
+
+
+# Source: HTTP request failed for '{ $url }': { $source }
+# download-error-http = HTTP request failed for '{ $url }': { $source }
+
+
+# Source: I/O error at path '{ $path }': { $source }
+# download-error-io = I/O error at path '{ $path }': { $source }
+
 # Source: Try adjusting your search or version filter
 download-game-empty-description = 尝试调整搜索关键词或版本筛选条件
 # Source: No Versions Found

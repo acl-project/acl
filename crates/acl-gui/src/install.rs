@@ -3,6 +3,7 @@
 
 use std::{path::PathBuf, sync::Arc};
 
+use acl_common::fs::TempDirGuard;
 use acl_core::{
     CoreError, Instance, LauncherConfig, LauncherDirs, ModLoader, launch,
     manager::InstanceManager,
@@ -59,16 +60,6 @@ impl Drop for InstallerPostContext {
     fn drop(&mut self) {
         // Clean up the temporary files generated
         let _ = std::fs::remove_dir_all(&self.temp_dir);
-    }
-}
-
-struct TempDirGuard {
-    path: PathBuf,
-}
-
-impl Drop for TempDirGuard {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.path);
     }
 }
 
@@ -488,9 +479,14 @@ async fn prepare_modpack_source(
                 })?;
 
             // Wrap immediately so any subsequent download/parse failure or cancellation cleans up temp_dir.
-            let guard = TempDirGuard {
-                path: temp_dir.clone(),
-            };
+            let guard = TempDirGuard::create_in_temp(&format!("acl-modpack-{instance_id}"))
+                .map_err(|source| {
+                    acl_minecraft::MinecraftError::Io {
+                        path: temp_dir.clone(),
+                        source,
+                    }
+                    .to_i18n()
+                })?;
 
             let archive_path = temp_dir.join("pack.zip");
             let task = DownloadTask {
@@ -850,41 +846,12 @@ pub fn spawn_asset_download(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    struct TempDirGuard {
-        path: PathBuf,
-    }
-
-    impl TempDirGuard {
-        fn new(name: &str) -> Self {
-            static COUNTER: AtomicUsize = AtomicUsize::new(0);
-            let id = COUNTER.fetch_add(1, Ordering::SeqCst);
-            let path = std::env::temp_dir().join(format!(
-                "acl_test_install_{}_{}_{}",
-                name,
-                std::process::id(),
-                id
-            ));
-            let _ = std::fs::remove_dir_all(&path);
-            std::fs::create_dir_all(&path).expect("failed to create temp test dir");
-            Self { path }
-        }
-
-        fn path(&self) -> &std::path::Path {
-            &self.path
-        }
-    }
-
-    impl Drop for TempDirGuard {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.path);
-        }
-    }
+    use acl_common::fs::TempDirGuard;
 
     #[test]
     fn test_install_guard_acquire_concurrency_and_cleanup() {
-        let temp = TempDirGuard::new("guard_lifecycle");
+        let temp = TempDirGuard::create_in_temp("guard_lifecycle")
+            .expect("failed to create temp test dir");
         let active_install: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
 
         let inst_a = Instance::new("inst_a", "Inst A", "1.21.1", temp.path())
@@ -912,7 +879,8 @@ mod tests {
 
     #[test]
     fn test_install_guard_preserves_existing_dir_and_completed_install() {
-        let temp = TempDirGuard::new("guard_existing_and_completed");
+        let temp = TempDirGuard::create_in_temp("guard_existing_and_completed")
+            .expect("failed to create temp test dir");
         let active_install: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
 
         let existing = Instance::new("existing", "Existing", "1.21.1", temp.path())

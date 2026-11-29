@@ -340,3 +340,33 @@ impl LocalizeError for acl_minecraft::MinecraftError {
         }
     }
 }
+
+impl LocalizeError for acl_common::DownloadError {
+    fn to_i18n(&self) -> String {
+        match self {
+            Self::Http { url, source } => crate::t!(
+                "download-error-http",
+                "HTTP request failed for '{url}': {source}",
+                url = url,
+                source = source
+            ),
+            Self::Io { path, source } => crate::t!(
+                "download-error-io",
+                "I/O error at path '{path}': {source}",
+                path = path,
+                source = source
+            ),
+            Self::ChecksumMismatch {
+                path,
+                expected,
+                actual,
+            } => crate::t!(
+                "download-error-checksum-mismatch",
+                "Checksum mismatch for '{path}': expected {expected}, got {actual}",
+                path = path,
+                expected = expected,
+                actual = actual
+            ),
+        }
+    }
+}

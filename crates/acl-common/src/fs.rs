@@ -138,42 +138,10 @@ pub fn is_safe_link_target(entry_path: &Path, target: &Path, is_hard_link: bool)
 mod tests {
     use super::*;
     use std::fs;
-    use std::path::PathBuf;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    struct TempDirGuard {
-        path: PathBuf,
-    }
-
-    impl TempDirGuard {
-        fn new(name: &str) -> Self {
-            static COUNTER: AtomicUsize = AtomicUsize::new(0);
-            let id = COUNTER.fetch_add(1, Ordering::SeqCst);
-            let path = std::env::temp_dir().join(format!(
-                "acl_test_common_{}_{}_{}",
-                name,
-                std::process::id(),
-                id
-            ));
-            let _ = fs::remove_dir_all(&path);
-            fs::create_dir_all(&path).expect("failed to create temp test dir");
-            Self { path }
-        }
-
-        fn path(&self) -> &Path {
-            &self.path
-        }
-    }
-
-    impl Drop for TempDirGuard {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.path);
-        }
-    }
 
     #[test]
     fn test_write_atomic_basic() {
-        let temp = TempDirGuard::new("basic");
+        let temp = TempDirGuard::create_in_temp("basic").expect("failed to create temp test dir");
         let file_path = temp.path().join("test.txt");
 
         write_atomic(&file_path, b"hello atomic").expect("failed to write atomic");
@@ -194,7 +162,8 @@ mod tests {
 
     #[test]
     fn test_write_atomic_concurrent_same_path() {
-        let temp = TempDirGuard::new("concurrent");
+        let temp =
+            TempDirGuard::create_in_temp("concurrent").expect("failed to create temp test dir");
         let file_path = temp.path().join("shared.bin");
 
         let payloads: Vec<String> = (0..8)
@@ -232,7 +201,8 @@ mod tests {
 
     #[test]
     fn test_write_atomic_overwrite() {
-        let temp = TempDirGuard::new("overwrite");
+        let temp =
+            TempDirGuard::create_in_temp("overwrite").expect("failed to create temp test dir");
         let file_path = temp.path().join("test.txt");
 
         write_atomic(&file_path, b"initial").expect("failed initial write");
@@ -244,7 +214,7 @@ mod tests {
 
     #[test]
     fn test_write_atomic_creates_parent_dirs() {
-        let temp = TempDirGuard::new("nested");
+        let temp = TempDirGuard::create_in_temp("nested").expect("failed to create temp test dir");
         let file_path = temp.path().join("a").join("b").join("c").join("nested.txt");
 
         write_atomic(&file_path, b"nested content").expect("failed nested write");
@@ -255,7 +225,7 @@ mod tests {
 
     #[test]
     fn test_write_atomic_when_target_has_tmp_extension() {
-        let temp = TempDirGuard::new("tmp_ext");
+        let temp = TempDirGuard::create_in_temp("tmp_ext").expect("failed to create temp test dir");
         let file_path = temp.path().join("file.tmp");
 
         write_atomic(&file_path, b"temp data").expect("failed write to .tmp file");

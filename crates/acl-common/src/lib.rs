@@ -12,4 +12,5 @@ pub mod region;
 pub mod string;
 pub mod version;
 
+pub use download::DownloadError;
 pub use language::Language;

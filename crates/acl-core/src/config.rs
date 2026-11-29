@@ -175,40 +175,8 @@ impl LauncherConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{
-        path::PathBuf,
-        sync::atomic::{AtomicUsize, Ordering},
-    };
-
-    struct TempDirGuard {
-        path: PathBuf,
-    }
-
-    impl TempDirGuard {
-        fn new(name: &str) -> Self {
-            static COUNTER: AtomicUsize = AtomicUsize::new(0);
-            let id = COUNTER.fetch_add(1, Ordering::SeqCst);
-            let path = std::env::temp_dir().join(format!(
-                "acl_test_cfg_{}_{}_{}",
-                name,
-                std::process::id(),
-                id
-            ));
-            let _ = fs::remove_dir_all(&path);
-            fs::create_dir_all(&path).expect("failed to create temp test dir");
-            Self { path }
-        }
-
-        fn path(&self) -> &Path {
-            &self.path
-        }
-    }
-
-    impl Drop for TempDirGuard {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.path);
-        }
-    }
+    use acl_common::fs::TempDirGuard;
+    use std::path::PathBuf;
 
     #[test]
     fn test_default_config() {
@@ -328,7 +296,7 @@ mod tests {
 
     #[test]
     fn test_load_or_recommended_creates_file_when_missing() {
-        let temp = TempDirGuard::new("missing");
+        let temp = TempDirGuard::create_in_temp("missing").expect("failed to create temp test dir");
         let config_path = temp.path().join("config.toml");
         assert!(!config_path.exists());
 
@@ -348,7 +316,8 @@ mod tests {
 
     #[test]
     fn test_load_or_recommended_loads_existing_file() {
-        let temp = TempDirGuard::new("existing");
+        let temp =
+            TempDirGuard::create_in_temp("existing").expect("failed to create temp test dir");
         let config_path = temp.path().join("config.toml");
 
         let initial = LauncherConfig {
@@ -365,7 +334,7 @@ mod tests {
 
     #[test]
     fn test_load_or_recommended_invalid_toml_returns_error() {
-        let temp = TempDirGuard::new("invalid");
+        let temp = TempDirGuard::create_in_temp("invalid").expect("failed to create temp test dir");
         let config_path = temp.path().join("config.toml");
         fs::write(&config_path, "invalid [ toml [[[ syntax").expect("failed to write invalid toml");
 
@@ -375,7 +344,8 @@ mod tests {
 
     #[test]
     fn test_save_atomic_creates_parent_dirs() {
-        let temp = TempDirGuard::new("nested_save");
+        let temp =
+            TempDirGuard::create_in_temp("nested_save").expect("failed to create temp test dir");
         let config_path = temp.path().join("sub").join("nested").join("config.toml");
 
         let config = LauncherConfig {
@@ -408,7 +378,8 @@ mod tests {
 
     #[test]
     fn test_search_java_preserves_existing_default_java() {
-        let temp = TempDirGuard::new("preserve_default_java");
+        let temp = TempDirGuard::create_in_temp("preserve_default_java")
+            .expect("failed to create temp test dir");
         let fake_java = temp.path().join("java");
         fs::write(&fake_java, b"").expect("failed to create mock java file");
 

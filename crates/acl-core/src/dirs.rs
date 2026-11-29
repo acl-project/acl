@@ -131,37 +131,7 @@ impl LauncherDirs {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    struct TempDirGuard {
-        path: PathBuf,
-    }
-
-    impl TempDirGuard {
-        fn new(name: &str) -> Self {
-            static COUNTER: AtomicUsize = AtomicUsize::new(0);
-            let id = COUNTER.fetch_add(1, Ordering::SeqCst);
-            let path = std::env::temp_dir().join(format!(
-                "acl_test_dirs_{}_{}_{}",
-                name,
-                std::process::id(),
-                id
-            ));
-            let _ = fs::remove_dir_all(&path);
-            fs::create_dir_all(&path).expect("failed to create temp test dir");
-            Self { path }
-        }
-
-        fn path(&self) -> &Path {
-            &self.path
-        }
-    }
-
-    impl Drop for TempDirGuard {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.path);
-        }
-    }
+    use acl_common::fs::TempDirGuard;
 
     #[test]
     fn test_with_paths_and_getters() {
@@ -184,7 +154,8 @@ mod tests {
 
     #[test]
     fn test_ensure_dirs_exist() {
-        let temp = TempDirGuard::new("ensure_dirs");
+        let temp =
+            TempDirGuard::create_in_temp("ensure_dirs").expect("failed to create temp test dir");
         let config_dir = temp.path().join("config");
         let data_dir = temp.path().join("data");
         let cache_dir = temp.path().join("cache");
