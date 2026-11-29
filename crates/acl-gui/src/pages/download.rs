@@ -343,6 +343,7 @@ mod tests {
             (NavPage::Modpack, "modpack", "Modpacks"),
             (NavPage::ResourcePack, "resource-pack", "Resource Packs"),
             (NavPage::Shader, "shader", "Shaders"),
+            (NavPage::Java, "java", "Java"),
         ];
         for (page, expected_str, expected_title) in cases {
             assert_eq!(page.as_str(), expected_str);
@@ -360,6 +361,7 @@ mod tests {
             Ok(NavPage::ResourcePack)
         );
         assert_eq!("shader".parse::<NavPage>(), Ok(NavPage::Shader));
+        assert_eq!("java".parse::<NavPage>(), Ok(NavPage::Java));
 
         assert_eq!("".parse::<NavPage>(), Err(()));
         assert_eq!("unknown".parse::<NavPage>(), Err(()));

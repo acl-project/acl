@@ -126,6 +126,39 @@ mod tests {
             mismatch.to_string(),
             "Java version mismatch: required 17, found 8, path: /mock/jvm/java-8/bin/java"
         );
+
+        let unsupported_arch = CoreError::UnsupportedArchitecture {
+            arch: "riscv64".to_string(),
+        };
+        assert_eq!(
+            unsupported_arch.to_string(),
+            "Unsupported CPU architecture: riscv64"
+        );
+
+        let download_failed = CoreError::JavaDownloadFailed {
+            reason: "HTTP 503".to_string(),
+        };
+        assert_eq!(
+            download_failed.to_string(),
+            "Failed to download Java runtime: HTTP 503"
+        );
+
+        let checksum_mismatch = CoreError::JavaChecksumMismatch {
+            expected: "aaa".to_string(),
+            actual: "bbb".to_string(),
+        };
+        assert_eq!(
+            checksum_mismatch.to_string(),
+            "Java archive checksum mismatch: expected aaa, got bbb"
+        );
+
+        let extract_failed = CoreError::JavaExtractFailed {
+            reason: "bad tar header".to_string(),
+        };
+        assert_eq!(
+            extract_failed.to_string(),
+            "Failed to extract Java archive: bad tar header"
+        );
     }
 
     #[test]

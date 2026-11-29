@@ -233,4 +233,115 @@ mod tests {
         let content = fs::read_to_string(&file_path).expect("failed to read");
         assert_eq!(content, "temp data");
     }
+
+    #[test]
+    fn test_temp_dir_guard_lifecycle_and_uniqueness() {
+        let root = TempDirGuard::create_in_temp("guard_root").expect("failed to create root dir");
+        let child_a = TempDirGuard::create_in(root.path(), "sub").expect("failed to create sub a");
+        let child_b = TempDirGuard::create_in(root.path(), "sub").expect("failed to create sub b");
+
+        assert_ne!(child_a.path(), child_b.path());
+        assert!(child_a.path().is_dir());
+        assert!(child_b.path().is_dir());
+
+        let path_a = child_a.path().to_path_buf();
+        fs::write(path_a.join("file.txt"), b"data").expect("failed to write inside temp dir");
+        drop(child_a);
+        assert!(!path_a.exists());
+
+        let manual_path = root.path().join("manual_dir");
+        fs::create_dir_all(&manual_path).expect("failed to create manual dir");
+        let manual_guard = TempDirGuard::from_path(manual_path.clone());
+        assert_eq!(manual_guard.path(), manual_path.as_path());
+        drop(manual_guard);
+        assert!(!manual_path.exists());
+    }
+
+    #[test]
+    fn test_is_safe_relative_path() {
+        for valid in [
+            "file.txt",
+            "a/b/c.jar",
+            "./bin/java",
+            "jdk-21/./lib/server/libjvm.so",
+        ] {
+            assert!(
+                is_safe_relative_path(Path::new(valid)),
+                "expected '{valid}' to be safe"
+            );
+        }
+
+        for invalid in [
+            "",
+            ".",
+            "./",
+            "..",
+            "../escape",
+            "a/../b",
+            "a/b/../../c",
+            "/etc/passwd",
+            "/bin/java",
+        ] {
+            assert!(
+                !is_safe_relative_path(Path::new(invalid)),
+                "expected '{invalid}' to be unsafe"
+            );
+        }
+    }
+
+    #[test]
+    fn test_is_safe_link_target_symlink() {
+        for (entry, target) in [
+            ("bin/javaw", "java"),
+            ("a/b/link", "../c"),
+            ("a/b/link", "../.."),
+            ("a/link", "./sibling"),
+            ("a/link", "."),
+            ("a/b/c/link", "../../d/e"),
+        ] {
+            assert!(
+                is_safe_link_target(Path::new(entry), Path::new(target), false),
+                "expected symlink '{entry}' -> '{target}' to be safe"
+            );
+        }
+
+        for (entry, target) in [
+            ("link", "../outside"),
+            ("a/link", "../../outside"),
+            ("a/b/link", "../../../outside"),
+            ("a/link", "../sub/../../outside"),
+            ("a/link", "/etc/passwd"),
+            ("link", "/bin/sh"),
+        ] {
+            assert!(
+                !is_safe_link_target(Path::new(entry), Path::new(target), false),
+                "expected symlink '{entry}' -> '{target}' to be unsafe"
+            );
+        }
+    }
+
+    #[test]
+    fn test_is_safe_link_target_hardlink() {
+        for (entry, target) in [
+            ("a/b/hard", "bin/java"),
+            ("a/b/hard", "./bin/java"),
+            ("a/b/hard", "bin/sub/../java"),
+        ] {
+            assert!(
+                is_safe_link_target(Path::new(entry), Path::new(target), true),
+                "expected hardlink '{entry}' -> '{target}' to be safe"
+            );
+        }
+
+        for (entry, target) in [
+            ("a/b/hard", "../bin/java"),
+            ("a/b/hard", "bin/../../outside"),
+            ("a/b/hard", "/etc/passwd"),
+        ] {
+            assert!(
+                !is_safe_link_target(Path::new(entry), Path::new(target), true),
+                "expected hardlink '{entry}' -> '{target}' to be unsafe"
+            );
+        }
+    }
 }

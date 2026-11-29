@@ -447,4 +447,91 @@ mod tests {
         config.search_java(None);
         assert_eq!(config.default_java, None);
     }
+
+    fn mock_java_entry(
+        path: PathBuf,
+        major: u32,
+        version: &str,
+        source: java::JavaSource,
+    ) -> JavaInstallation {
+        JavaInstallation {
+            path,
+            info: crate::java::JavaInfo {
+                version: version.to_string(),
+                major_version: major,
+                vendor: Some("MockVendor".to_string()),
+                is_64bit: true,
+            },
+            source,
+        }
+    }
+
+    #[test]
+    fn test_apply_discovered_java_updates_list_and_tracks_changes() {
+        let temp = TempDirGuard::create_in_temp("apply_discovered_java")
+            .expect("failed to create temp test dir");
+        let imported_path = temp.path().join("imported_java");
+        let discovered_path = temp.path().join("discovered_java");
+        fs::write(&imported_path, b"").expect("create imported java file");
+        fs::write(&discovered_path, b"").expect("create discovered java file");
+
+        let imported = mock_java_entry(imported_path, 17, "17.0.10", java::JavaSource::Imported);
+        let discovered =
+            mock_java_entry(discovered_path, 21, "21.0.5", java::JavaSource::Discovered);
+
+        let mut config = LauncherConfig {
+            java_list: vec![imported.clone()],
+            default_java: Some(imported.clone()),
+            ..Default::default()
+        };
+
+        // First apply merges discovered Java and persists it into self.java_list.
+        assert!(config.apply_discovered_java(vec![discovered.clone()]));
+        assert_eq!(config.java_list, vec![discovered.clone(), imported.clone()]);
+        assert_eq!(config.default_java, Some(imported.clone()));
+
+        // Re-applying identical discovered list reports no change.
+        assert!(!config.apply_discovered_java(vec![discovered.clone()]));
+
+        // Missing default_java is cleared and reported as a change.
+        config.default_java = Some(mock_java_entry(
+            temp.path().join("deleted_java"),
+            8,
+            "1.8.0_402",
+            java::JavaSource::Discovered,
+        ));
+        assert!(config.apply_discovered_java(vec![discovered]));
+        assert_eq!(config.default_java, None);
+    }
+
+    #[test]
+    fn test_add_java_inserts_sorted_and_rejects_duplicates() {
+        let java8 = mock_java_entry(
+            PathBuf::from("/jvm/java8/bin/java"),
+            8,
+            "1.8.0_402",
+            java::JavaSource::Imported,
+        );
+        let java21 = mock_java_entry(
+            PathBuf::from("/jvm/java21/bin/java"),
+            21,
+            "21.0.5",
+            java::JavaSource::Managed,
+        );
+        let java17 = mock_java_entry(
+            PathBuf::from("/jvm/java17/bin/java"),
+            17,
+            "17.0.12",
+            java::JavaSource::Imported,
+        );
+
+        let mut config = LauncherConfig::default();
+        assert!(config.add_java(java8.clone()));
+        assert!(config.add_java(java21.clone()));
+        assert!(config.add_java(java17.clone()));
+
+        // Duplicate path must return false and not be inserted again.
+        assert!(!config.add_java(java17.clone()));
+        assert_eq!(config.java_list, vec![java21, java17, java8]);
+    }
 }

@@ -472,4 +472,210 @@ Property settings:
             _ => panic!("Unexpected error variant: {err:?}"),
         }
     }
+
+    fn make_installation(
+        path: impl Into<PathBuf>,
+        major: u32,
+        version: &str,
+        source: JavaSource,
+    ) -> JavaInstallation {
+        JavaInstallation {
+            path: path.into(),
+            info: JavaInfo {
+                version: version.to_string(),
+                major_version: major,
+                vendor: Some("TestVendor".to_string()),
+                is_64bit: true,
+            },
+            source,
+        }
+    }
+
+    #[test]
+    fn test_managed_java_version_major_and_mapping() {
+        assert_eq!(
+            ManagedJavaVersion::ALL,
+            [
+                ManagedJavaVersion::Java8,
+                ManagedJavaVersion::Java17,
+                ManagedJavaVersion::Java21,
+                ManagedJavaVersion::Java25,
+            ]
+        );
+        assert_eq!(ManagedJavaVersion::Java8.major(), 8);
+        assert_eq!(ManagedJavaVersion::Java17.major(), 17);
+        assert_eq!(ManagedJavaVersion::Java21.major(), 21);
+        assert_eq!(ManagedJavaVersion::Java25.major(), 25);
+
+        assert_eq!(
+            ManagedJavaVersion::from_required_major(0),
+            Some(ManagedJavaVersion::Java8)
+        );
+        assert_eq!(
+            ManagedJavaVersion::from_required_major(8),
+            Some(ManagedJavaVersion::Java8)
+        );
+        assert_eq!(
+            ManagedJavaVersion::from_required_major(9),
+            Some(ManagedJavaVersion::Java17)
+        );
+        assert_eq!(
+            ManagedJavaVersion::from_required_major(16),
+            Some(ManagedJavaVersion::Java17)
+        );
+        assert_eq!(
+            ManagedJavaVersion::from_required_major(17),
+            Some(ManagedJavaVersion::Java17)
+        );
+        assert_eq!(
+            ManagedJavaVersion::from_required_major(18),
+            Some(ManagedJavaVersion::Java21)
+        );
+        assert_eq!(
+            ManagedJavaVersion::from_required_major(21),
+            Some(ManagedJavaVersion::Java21)
+        );
+        assert_eq!(
+            ManagedJavaVersion::from_required_major(22),
+            Some(ManagedJavaVersion::Java25)
+        );
+        assert_eq!(
+            ManagedJavaVersion::from_required_major(25),
+            Some(ManagedJavaVersion::Java25)
+        );
+        assert_eq!(ManagedJavaVersion::from_required_major(26), None);
+        assert_eq!(ManagedJavaVersion::from_required_major(u32::MAX), None);
+    }
+
+    #[test]
+    fn test_java_source_default_serde_and_priority() {
+        assert_eq!(JavaSource::default(), JavaSource::Discovered);
+        assert!(JavaSource::Discovered.priority() < JavaSource::Imported.priority());
+        assert!(JavaSource::Imported.priority() < JavaSource::Managed.priority());
+
+        #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+        struct Wrapper {
+            source: JavaSource,
+        }
+
+        for (source, expected) in [
+            (JavaSource::Discovered, "source = \"discovered\"\n"),
+            (JavaSource::Imported, "source = \"imported\"\n"),
+            (JavaSource::Managed, "source = \"managed\"\n"),
+        ] {
+            let serialized = toml::to_string(&Wrapper { source }).expect("serialize source");
+            assert_eq!(serialized, expected);
+            let parsed: Wrapper = toml::from_str(&serialized).expect("deserialize source");
+            assert_eq!(parsed.source, source);
+        }
+    }
+
+    #[test]
+    fn test_sort_java_installations() {
+        let mut list = vec![
+            make_installation("/jvm/b/java", 17, "17.0.9", JavaSource::Discovered),
+            make_installation("/jvm/a/java", 17, "17.0.9", JavaSource::Discovered),
+            make_installation("/jvm/c/java", 17, "17.0.10", JavaSource::Discovered),
+            make_installation("/jvm/d/java", 21, "21.0.2", JavaSource::Managed),
+            make_installation("/jvm/e/java", 8, "1.8.0_402", JavaSource::Imported),
+        ];
+
+        sort_java_installations(&mut list);
+
+        let ordered: Vec<(u32, &str, &Path)> = list
+            .iter()
+            .map(|j| {
+                (
+                    j.info.major_version,
+                    j.info.version.as_str(),
+                    j.path.as_path(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            ordered,
+            vec![
+                (21, "21.0.2", Path::new("/jvm/d/java")),
+                (17, "17.0.9", Path::new("/jvm/a/java")),
+                (17, "17.0.9", Path::new("/jvm/b/java")),
+                (17, "17.0.10", Path::new("/jvm/c/java")),
+                (8, "1.8.0_402", Path::new("/jvm/e/java")),
+            ]
+        );
+    }
+
+    #[test]
+    fn test_merge_java_installations_priority_and_preservation() {
+        use acl_common::fs::TempDirGuard;
+
+        let temp = TempDirGuard::create_in_temp("merge_java").expect("create temp dir");
+        let existing_imported_path = temp.path().join("imported_java");
+        let existing_managed_path = temp.path().join("managed_java");
+        let shared_path = temp.path().join("shared_java");
+        let missing_imported_path = temp.path().join("missing_imported_java");
+        let stale_discovered_path = temp.path().join("stale_discovered_java");
+
+        fs::write(&existing_imported_path, b"").expect("create imported java file");
+        fs::write(&existing_managed_path, b"").expect("create managed java file");
+        fs::write(&shared_path, b"").expect("create shared java file");
+        fs::write(&stale_discovered_path, b"").expect("create stale discovered file");
+
+        let existing = vec![
+            make_installation(&existing_imported_path, 17, "17.0.8", JavaSource::Imported),
+            make_installation(&existing_managed_path, 21, "21.0.4", JavaSource::Managed),
+            make_installation(&shared_path, 21, "21.0.1-old", JavaSource::Managed),
+            make_installation(&missing_imported_path, 8, "1.8.0_392", JavaSource::Imported),
+            make_installation(
+                &stale_discovered_path,
+                11,
+                "11.0.20",
+                JavaSource::Discovered,
+            ),
+        ];
+
+        // Freshly discovered contains `shared_path` with updated JavaInfo but lower source priority,
+        // plus a duplicate entry to verify deduplication and priority upgrade within `discovered`.
+        let discovered = vec![
+            make_installation(&shared_path, 21, "21.0.5-new", JavaSource::Discovered),
+            make_installation(&shared_path, 21, "21.0.5-dup", JavaSource::Imported),
+        ];
+
+        let merged = merge_java_installations(&existing, discovered);
+
+        assert_eq!(merged.len(), 3);
+        // Sorted descending by major version, full version, then path ascending.
+        let shared = merged
+            .iter()
+            .find(|j| j.path == shared_path)
+            .expect("shared_path should be present");
+        // Freshly discovered JavaInfo is preserved while source upgrades to Managed.
+        assert_eq!(shared.info.version, "21.0.5-new");
+        assert_eq!(shared.source, JavaSource::Managed);
+
+        assert!(merged.iter().any(|j| j.path == existing_imported_path));
+        assert!(merged.iter().any(|j| j.path == existing_managed_path));
+        assert!(!merged.iter().any(|j| j.path == missing_imported_path));
+        assert!(!merged.iter().any(|j| j.path == stale_discovered_path));
+    }
+
+    #[test]
+    fn test_import_java_nonexistent_path_returns_io_error() {
+        use acl_common::fs::TempDirGuard;
+
+        let temp = TempDirGuard::create_in_temp("import_missing").expect("create temp dir");
+        let missing_file = temp.path().join("no_such_java");
+        let err = import_java(&missing_file).expect_err("missing file should error");
+        assert!(matches!(err, CoreError::Io { .. }));
+
+        // Directory without `bin/java` should resolve to `<dir>/bin/java` and fail with Io error.
+        let empty_dir = temp.path().join("empty_jdk");
+        fs::create_dir_all(&empty_dir).expect("create empty jdk dir");
+        let err = import_java(&empty_dir).expect_err("dir missing bin/java should error");
+        match err {
+            CoreError::Io { path, .. } => {
+                assert_eq!(path, empty_dir.join("bin").join("java"));
+            }
+            other => panic!("Unexpected error variant: {other:?}"),
+        }
+    }
 }

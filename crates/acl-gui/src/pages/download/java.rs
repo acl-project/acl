@@ -312,3 +312,82 @@ impl SimpleComponent for JavaPage {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acl_core::java::JavaInfo;
+
+    fn mock_java(path: &str, major: u32, source: JavaSource) -> JavaInstallation {
+        JavaInstallation {
+            path: PathBuf::from(path),
+            info: JavaInfo {
+                version: format!("{major}.0.1"),
+                major_version: major,
+                vendor: Some("MockVendor".to_string()),
+                is_64bit: true,
+            },
+            source,
+        }
+    }
+
+    #[test]
+    fn test_java_version_status_empty_and_major_filter() {
+        let runtimes_dir = Path::new("/data/runtimes");
+        let javas = vec![mock_java(
+            "/data/runtimes/temurin/17/bin/java",
+            17,
+            JavaSource::Managed,
+        )];
+
+        let status = JavaVersionStatus::detect(&javas, runtimes_dir, ManagedJavaVersion::Java21);
+        assert_eq!(status, JavaVersionStatus::default());
+        assert!(!status.has_provider(JavaProvider::Temurin));
+        assert!(!status.has_provider(JavaProvider::Zulu));
+        assert_eq!(status.label(), None);
+    }
+
+    #[test]
+    fn test_java_version_status_detect_providers_and_external() {
+        let runtimes_dir = Path::new("/data/runtimes");
+        let javas = vec![
+            mock_java(
+                "/data/runtimes/temurin/21/bin/java",
+                21,
+                JavaSource::Managed,
+            ),
+            mock_java("/data/runtimes/zulu/21/bin/java", 21, JavaSource::Managed),
+            mock_java("/usr/lib/jvm/java-21/bin/java", 21, JavaSource::Discovered),
+            mock_java("/opt/custom/jdk-17/bin/java", 17, JavaSource::Imported),
+            mock_java("/other/managed/jdk-8/bin/java", 8, JavaSource::Managed),
+        ];
+
+        let status21 = JavaVersionStatus::detect(&javas, runtimes_dir, ManagedJavaVersion::Java21);
+        assert!(status21.has_provider(JavaProvider::Temurin));
+        assert!(status21.has_provider(JavaProvider::Zulu));
+        assert!(status21.has_external);
+        assert_eq!(
+            status21.label(),
+            Some("Installed (\u{2068}Temurin · Zulu · External\u{2069})".to_string())
+        );
+
+        let status17 = JavaVersionStatus::detect(&javas, runtimes_dir, ManagedJavaVersion::Java17);
+        assert!(!status17.has_provider(JavaProvider::Temurin));
+        assert!(!status17.has_provider(JavaProvider::Zulu));
+        assert!(status17.has_external);
+        assert_eq!(
+            status17.label(),
+            Some("Installed (\u{2068}External\u{2069})".to_string())
+        );
+
+        // Managed runtime outside known provider subdirectories is classified as External.
+        let status8 = JavaVersionStatus::detect(&javas, runtimes_dir, ManagedJavaVersion::Java8);
+        assert!(!status8.has_provider(JavaProvider::Temurin));
+        assert!(!status8.has_provider(JavaProvider::Zulu));
+        assert!(status8.has_external);
+        assert_eq!(
+            status8.label(),
+            Some("Installed (\u{2068}External\u{2069})".to_string())
+        );
+    }
+}

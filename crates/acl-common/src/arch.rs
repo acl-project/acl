@@ -30,3 +30,32 @@ impl Arch {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_from_rust_arch() {
+        assert_eq!(Arch::from_rust_arch("x86_64"), Some(Arch::X64));
+        assert_eq!(Arch::from_rust_arch("aarch64"), Some(Arch::Aarch64));
+
+        for unsupported in ["", "x86", "arm", "arm64", "riscv64", "X86_64", "AARCH64"] {
+            assert_eq!(Arch::from_rust_arch(unsupported), None);
+        }
+    }
+
+    #[test]
+    fn test_as_str() {
+        assert_eq!(Arch::X64.as_str(), "x64");
+        assert_eq!(Arch::Aarch64.as_str(), "aarch64");
+    }
+
+    #[test]
+    fn test_current_matches_std_arch() {
+        assert_eq!(
+            Arch::current(),
+            Arch::from_rust_arch(std::env::consts::ARCH)
+        );
+    }
+}

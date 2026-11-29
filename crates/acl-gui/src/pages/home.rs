@@ -1358,6 +1358,21 @@ mod tests {
             "Microsoft session for \"Steve\" has expired"
         );
 
+        let fallback = LaunchError::JavaFallback {
+            required_major: 17,
+            found_major: 21,
+        };
+        assert_eq!(
+            fallback.to_string(),
+            "Java version mismatch: required 17, found 21"
+        );
+
+        let missing = LaunchError::JavaMissing {
+            required_major: 21,
+            found_major: Some(17),
+        };
+        assert_eq!(missing.to_string(), "No compatible Java 21 runtime found");
+
         let other = LaunchError::Other("Network failure".to_string());
         assert_eq!(other.to_string(), "Network failure");
     }
