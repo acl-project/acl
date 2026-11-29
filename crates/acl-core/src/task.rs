@@ -10,6 +10,7 @@ use std::{
     time::Duration,
 };
 
+use acl_common::download::ProgressReporter;
 use parking_lot::Mutex;
 use tokio::{
     sync::{Notify, broadcast},
@@ -17,6 +18,62 @@ use tokio::{
 };
 
 pub type TaskId = u64;
+
+struct SpeedTracker {
+    last_done: u64,
+    last_at: std::time::Instant,
+    last_bps: Option<u64>,
+}
+
+impl SpeedTracker {
+    fn new() -> Self {
+        Self {
+            last_done: 0,
+            last_at: std::time::Instant::now(),
+            last_bps: None,
+        }
+    }
+
+    fn sample(&mut self, done: u64) -> Option<u64> {
+        let now = std::time::Instant::now();
+
+        // Reset baseline when a download retries or switches source from 0.
+        if done < self.last_done {
+            self.last_done = done;
+            self.last_at = now;
+            self.last_bps = None;
+            return None;
+        }
+
+        let elapsed_ms = now.saturating_duration_since(self.last_at).as_millis();
+        if elapsed_ms >= 250 {
+            let delta = done.saturating_sub(self.last_done);
+            let bps = u64::try_from(u128::from(delta).saturating_mul(1000) / elapsed_ms)
+                .unwrap_or(u64::MAX);
+
+            self.last_done = done;
+            self.last_at = now;
+            self.last_bps = Some(bps);
+        }
+
+        self.last_bps
+    }
+}
+
+pub struct TaskProgressReporter {
+    manager: Arc<TaskManager>,
+    task_id: TaskId,
+    stage_idx: usize,
+    speed: Mutex<SpeedTracker>,
+}
+
+impl ProgressReporter for TaskProgressReporter {
+    fn report(&self, done: u64, total: u64) {
+        let bps = self.speed.lock().sample(done);
+        self.manager
+            .update_stage(self.task_id, self.stage_idx, done, total, bps);
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ProgressUnit {
@@ -420,6 +477,16 @@ impl TaskManager {
             stage.unit = unit;
             record.dirty = true;
             self.flush_notify.notify_one();
+        }
+    }
+
+    pub fn stage_reporter(self: &Arc<Self>, id: TaskId, stage_idx: usize) -> TaskProgressReporter {
+        self.set_stage_unit(id, stage_idx, ProgressUnit::Bytes);
+        TaskProgressReporter {
+            manager: Arc::clone(self),
+            task_id: id,
+            stage_idx,
+            speed: Mutex::new(SpeedTracker::new()),
         }
     }
 }

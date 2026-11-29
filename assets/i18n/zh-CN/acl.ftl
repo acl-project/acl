@@ -107,6 +107,18 @@ core-error-invalid-instance-id = 无效的实例 ID '{ $id }'：{ $reason }
 core-error-invalid-memory-config = 无效的内存配置：最小值 { $min_mb } MB 不能超过最大值 { $max_mb } MB
 # Source: I/O error at path '{ $path }': { $source }
 core-error-io = 路径 '{ $path }' 处发生 I/O 错误：{ $source }
+
+# Source: Java archive checksum mismatch: expected { $expected }, got { $actual }
+# core-error-java-checksum-mismatch = Java archive checksum mismatch: expected { $expected }, got { $actual }
+
+
+# Source: Failed to download Java runtime: { $reason }
+# core-error-java-download-failed = Failed to download Java runtime: { $reason }
+
+
+# Source: Failed to extract Java archive: { $reason }
+# core-error-java-extract-failed = Failed to extract Java archive: { $reason }
+
 # Source: Failed to find any Java runtime
 core-error-java-not-found = 未找到任何 Java 运行时
 # Source: Failed to probe Java version: { $path }: { $reason }
@@ -125,6 +137,10 @@ core-error-process-spawn = 使用 Java '{ $java_path }' 启动游戏进程失败
 core-error-project-dirs-unavailable = 无法确定标准应用目录
 # Source: System clock error: { $arg0 }
 core-error-system-time = 系统时钟错误：{ $arg0 }
+
+# Source: Unsupported CPU architecture: { $arch }
+# core-error-unsupported-architecture = Unsupported CPU architecture: { $arch }
+
 # Source: Are you sure you want to delete instance "{ $name }"?
 delete-dialog-body = 确定要删除实例“{ $name }”吗？
 # Source: Cancel

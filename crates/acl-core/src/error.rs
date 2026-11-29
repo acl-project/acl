@@ -67,6 +67,18 @@ pub enum CoreError {
 
     #[error("Failed to parse JSON: {0}")]
     Json(#[from] serde_json::Error),
+
+    #[error("Unsupported CPU architecture: {arch}")]
+    UnsupportedArchitecture { arch: String },
+
+    #[error("Failed to download Java runtime: {reason}")]
+    JavaDownloadFailed { reason: String },
+
+    #[error("Java archive checksum mismatch: expected {expected}, got {actual}")]
+    JavaChecksumMismatch { expected: String, actual: String },
+
+    #[error("Failed to extract Java archive: {reason}")]
+    JavaExtractFailed { reason: String },
 }
 
 pub type Result<T> = std::result::Result<T, CoreError>;

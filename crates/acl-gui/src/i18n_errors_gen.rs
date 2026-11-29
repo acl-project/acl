@@ -97,6 +97,27 @@ impl LocalizeError for acl_core::CoreError {
                 "Failed to parse JSON: {arg0}",
                 arg0 = arg0
             ),
+            Self::UnsupportedArchitecture { arch } => crate::t!(
+                "core-error-unsupported-architecture",
+                "Unsupported CPU architecture: {arch}",
+                arch = arch
+            ),
+            Self::JavaDownloadFailed { reason } => crate::t!(
+                "core-error-java-download-failed",
+                "Failed to download Java runtime: {reason}",
+                reason = reason
+            ),
+            Self::JavaChecksumMismatch { expected, actual } => crate::t!(
+                "core-error-java-checksum-mismatch",
+                "Java archive checksum mismatch: expected {expected}, got {actual}",
+                expected = expected,
+                actual = actual
+            ),
+            Self::JavaExtractFailed { reason } => crate::t!(
+                "core-error-java-extract-failed",
+                "Failed to extract Java archive: {reason}",
+                reason = reason
+            ),
         }
     }
 }
