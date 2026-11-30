@@ -3,8 +3,9 @@
 
 use std::sync::Arc;
 
-use acl_core::{Instance, LauncherConfig, manager::InstanceManager};
+use acl_core::{Instance, LauncherConfig, ModLoader, manager::InstanceManager};
 
+use acl_minecraft::VersionType;
 use libadwaita::prelude::*;
 use relm4::{SharedState, prelude::*};
 use tracing::error;
@@ -37,6 +38,20 @@ impl InstanceRow {
             self.instance.config.mod_loader.label()
         )
     }
+    fn icon(&self) -> &'static str {
+        match self.instance.config.mod_loader {
+            ModLoader::Fabric => "acl-fabric",
+            ModLoader::Forge => "acl-forge",
+            ModLoader::NeoForge => "acl-neoforge",
+            ModLoader::Quilt => "acl-quilt",
+            ModLoader::Vanilla => match self.instance.config.version_type {
+                Some(VersionType::OldAlpha)
+                | Some(VersionType::OldBeta)
+                | Some(VersionType::Snapshot) => "acl-dirt",
+                Some(VersionType::Release) | None => "acl-grass-block",
+            },
+        }
+    }
 }
 
 #[relm4::factory(pub)]
@@ -62,6 +77,12 @@ impl FactoryComponent for InstanceRow {
 
             connect_activated[sender, id = self.instance.id().to_owned()] => move |_| {
                 let _ = sender.output(InstanceRowOutput::Select(id.clone()));
+            },
+
+            add_prefix = &gtk::Image {
+                set_pixel_size: 40,
+                set_valign: gtk::Align::Center,
+                set_icon_name: Some(self.icon()),
             },
 
             #[name = "select_check"]

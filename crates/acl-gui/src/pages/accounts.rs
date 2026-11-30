@@ -79,7 +79,7 @@ impl FactoryComponent for AccountRow {
             },
 
             add_prefix = &gtk::Image {
-                set_pixel_size: 32,
+                set_pixel_size: 40,
                 set_valign: gtk::Align::Center,
                 set_icon_name: Some("acl-default-avatar"),
                 #[watch]
@@ -87,7 +87,7 @@ impl FactoryComponent for AccountRow {
             },
 
             add_prefix = &gtk::Image {
-                set_pixel_size: 32,
+                set_pixel_size: 40,
                 set_valign: gtk::Align::Center,
                 set_overflow: gtk::Overflow::Hidden,
                 add_css_class: "account-avatar",

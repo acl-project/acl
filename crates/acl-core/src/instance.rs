@@ -13,7 +13,7 @@ use crate::{CoreError, LauncherDirs, Result, java::JavaInstallation};
 use acl_common::Language;
 use acl_minecraft::{
     AssetIndex, DownloadSource, ProjectType, VERSION_MANIFEST_URL, VersionEntry, VersionManifest,
-    VersionMetadata, download::DownloadTask, version::VersionPatch,
+    VersionMetadata, VersionType, download::DownloadTask, version::VersionPatch,
 };
 use serde::{Deserialize, Serialize};
 use tracing::{error, info, warn};
@@ -103,6 +103,8 @@ pub struct InstanceConfig {
     pub auto_game_language: Option<bool>,
     #[serde(default)]
     pub auto_memory: Option<bool>,
+    #[serde(default)]
+    pub version_type: Option<VersionType>,
 }
 
 impl InstanceConfig {
