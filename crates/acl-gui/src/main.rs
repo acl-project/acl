@@ -32,6 +32,20 @@ fn init_logging() {
     tracing_subscriber::fmt().with_env_filter(filter).init();
 }
 
+fn register_icons() {
+    let bytes =
+        gtk::glib::Bytes::from_static(include_bytes!(concat!(env!("OUT_DIR"), "/acl.gresource")));
+    match gtk::gio::Resource::from_data(&bytes) {
+        Ok(resource) => gtk::gio::resources_register(&resource),
+        Err(err) => error!("Failed to register embedded icon resources: {err}"),
+    }
+
+    if let Some(display) = gtk::gdk::Display::default() {
+        gtk::IconTheme::for_display(&display)
+            .add_resource_path("/io/github/acl_project/AdwaitaCraftLauncher/icons");
+    }
+}
+
 fn main() -> ExitCode {
     init_logging();
 
@@ -41,6 +55,8 @@ fn main() -> ExitCode {
         error!("Failed to initialize libadwaita: {err}");
         return ExitCode::FAILURE;
     }
+
+    register_icons();
 
     let dirs = match LauncherDirs::new() {
         Ok(dirs) => dirs,
