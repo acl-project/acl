@@ -759,50 +759,17 @@ mod tests {
         let msg3 = SettingsOutput::ShowToast("Error".to_string());
         assert_eq!(msg1, msg2);
         assert_ne!(msg1, msg3);
+
+        let removed1 = SettingsOutput::JavaRemoved(PathBuf::from("/jvm/21/bin/java"));
+        let removed2 = SettingsOutput::JavaRemoved(PathBuf::from("/jvm/21/bin/java"));
+        let removed3 = SettingsOutput::JavaRemoved(PathBuf::from("/jvm/17/bin/java"));
+        assert_eq!(removed1, removed2);
+        assert_ne!(removed1, removed3);
+        assert_ne!(msg1, removed1);
     }
 
     #[test]
-    fn test_default_java_index_mapping() {
-        let java1 = make_mock_java("/path/java17", 17);
-        let java2 = make_mock_java("/path/java21", 21);
-
-        let compute_index = |cfg: &LauncherConfig| -> u32 {
-            match &cfg.default_java {
-                None => 0,
-                Some(def) => cfg
-                    .java_list
-                    .iter()
-                    .position(|j| j.path == def.path)
-                    .map(|pos| (pos + 1) as u32)
-                    .unwrap_or(0),
-            }
-        };
-
-        let mut cfg = LauncherConfig {
-            java_list: vec![java1.clone(), java2.clone()],
-            default_java: None,
-            ..Default::default()
-        };
-
-        // When default_java is None, index must be 0 (Auto-detect)
-        assert_eq!(compute_index(&cfg), 0);
-
-        // When default_java is the first Java in list, index is 1
-        cfg.default_java = Some(java1);
-        assert_eq!(compute_index(&cfg), 1);
-
-        // When default_java is the second Java in list, index is 2
-        cfg.default_java = Some(java2);
-        assert_eq!(compute_index(&cfg), 2);
-
-        // When default_java is not in java_list, fallback to 0 (Auto-detect)
-        let unlisted_java = make_mock_java("/path/unlisted", 8);
-        cfg.default_java = Some(unlisted_java);
-        assert_eq!(compute_index(&cfg), 0);
-    }
-
-    #[test]
-    fn test_select_default_java_logic() {
+    fn test_select_default_java_by_path_logic() {
         let java1 = make_mock_java("/path/java17", 17);
         let java2 = make_mock_java("/path/java21", 21);
 
@@ -812,32 +779,39 @@ mod tests {
             ..Default::default()
         };
 
-        // Selecting index 0 sets default_java to None (Auto-detect)
-        let select_idx = 0;
-        if select_idx == 0 {
-            cfg.default_java = None;
-        } else if let Some(j) = cfg.java_list.get(select_idx - 1).cloned() {
-            cfg.default_java = Some(j);
-        }
+        let select_by_path = |cfg: &mut LauncherConfig, path: Option<PathBuf>| -> bool {
+            let selected = match path {
+                None => None,
+                Some(ref p) => match cfg.java_list.iter().find(|j| j.path == *p).cloned() {
+                    Some(java) => Some(java),
+                    None => return false,
+                },
+            };
+            if cfg.default_java == selected {
+                return false;
+            }
+            cfg.default_java = selected;
+            true
+        };
+
+        // Selecting None switches to Auto-detect.
+        assert!(select_by_path(&mut cfg, None));
         assert_eq!(cfg.default_java, None);
 
-        // Selecting index 2 sets default_java to java2
-        let select_idx = 2;
-        if select_idx == 0 {
-            cfg.default_java = None;
-        } else if let Some(j) = cfg.java_list.get(select_idx - 1).cloned() {
-            cfg.default_java = Some(j);
-        }
-        assert_eq!(cfg.default_java, Some(java2));
+        // Selecting None again is a no-op.
+        assert!(!select_by_path(&mut cfg, None));
+        assert_eq!(cfg.default_java, None);
 
-        // Selecting out-of-bounds index (e.g. 99) does not modify default_java
-        let select_idx = 99;
-        if select_idx == 0 {
-            cfg.default_java = None;
-        } else if let Some(j) = cfg.java_list.get(select_idx - 1).cloned() {
-            cfg.default_java = Some(j);
-        }
-        assert_eq!(cfg.default_java, Some(make_mock_java("/path/java21", 21)));
+        // Selecting a listed path updates default_java to the matching entry.
+        assert!(select_by_path(&mut cfg, Some(java2.path.clone())));
+        assert_eq!(cfg.default_java, Some(java2.clone()));
+
+        // Selecting an unlisted path ignores the change and preserves default_java.
+        assert!(!select_by_path(
+            &mut cfg,
+            Some(PathBuf::from("/path/unknown"))
+        ));
+        assert_eq!(cfg.default_java, Some(java2));
     }
 
     #[test]
