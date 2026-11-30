@@ -87,3 +87,42 @@ fn main() -> ExitCode {
 
     ExitCode::SUCCESS
 }
+
+#[cfg(test)]
+mod tests {
+    use super::APP_ID;
+
+    #[test]
+    fn test_embedded_gresource_contains_expected_icons() {
+        let bytes = gtk::glib::Bytes::from_static(include_bytes!(concat!(
+            env!("OUT_DIR"),
+            "/acl.gresource"
+        )));
+        let resource =
+            gtk::gio::Resource::from_data(&bytes).expect("embedded gresource should load");
+
+        let app_icon =
+            format!("/io/github/acl_project/AdwaitaCraftLauncher/icons/scalable/apps/{APP_ID}.svg");
+        let expected_paths = [
+            app_icon.as_str(),
+            "/io/github/acl_project/AdwaitaCraftLauncher/icons/scalable/actions/acl-grass-block.svg",
+            "/io/github/acl_project/AdwaitaCraftLauncher/icons/scalable/actions/acl-dirt.svg",
+            "/io/github/acl_project/AdwaitaCraftLauncher/icons/scalable/actions/acl-fabric.svg",
+            "/io/github/acl_project/AdwaitaCraftLauncher/icons/scalable/actions/acl-forge.svg",
+            "/io/github/acl_project/AdwaitaCraftLauncher/icons/scalable/actions/acl-neoforge.svg",
+            "/io/github/acl_project/AdwaitaCraftLauncher/icons/scalable/actions/acl-quilt.svg",
+            "/io/github/acl_project/AdwaitaCraftLauncher/icons/scalable/actions/acl-default-avatar.svg",
+            "/io/github/acl_project/AdwaitaCraftLauncher/icons/scalable/actions/acl-java-symbolic.svg",
+        ];
+
+        for path in expected_paths {
+            let data = resource
+                .lookup_data(path, gtk::gio::ResourceLookupFlags::NONE)
+                .unwrap_or_else(|err| panic!("missing icon resource '{path}': {err}"));
+            assert!(
+                !data.is_empty(),
+                "icon resource '{path}' should not be empty"
+            );
+        }
+    }
+}

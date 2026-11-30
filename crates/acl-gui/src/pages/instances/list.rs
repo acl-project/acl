@@ -326,3 +326,66 @@ impl SimpleComponent for ListPage {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::*;
+
+    fn make_row(mod_loader: ModLoader, version_type: Option<VersionType>) -> InstanceRow {
+        let mut instance = Instance::new("test-inst", "Test", "1.21.1", Path::new("/versions"))
+            .expect("should create in-memory instance");
+        instance.config.mod_loader = mod_loader;
+        instance.config.version_type = version_type;
+
+        InstanceRow {
+            instance,
+            is_active: false,
+        }
+    }
+
+    #[test]
+    fn test_instance_row_icon_vanilla_version_types() {
+        assert_eq!(
+            make_row(ModLoader::Vanilla, Some(VersionType::Release)).icon(),
+            "acl-grass-block"
+        );
+        assert_eq!(make_row(ModLoader::Vanilla, None).icon(), "acl-grass-block");
+        assert_eq!(
+            make_row(ModLoader::Vanilla, Some(VersionType::Snapshot)).icon(),
+            "acl-dirt"
+        );
+        assert_eq!(
+            make_row(ModLoader::Vanilla, Some(VersionType::OldBeta)).icon(),
+            "acl-dirt"
+        );
+        assert_eq!(
+            make_row(ModLoader::Vanilla, Some(VersionType::OldAlpha)).icon(),
+            "acl-dirt"
+        );
+    }
+
+    #[test]
+    fn test_instance_row_icon_mod_loaders_take_precedence() {
+        let loaders = [
+            (ModLoader::Fabric, "acl-fabric"),
+            (ModLoader::Forge, "acl-forge"),
+            (ModLoader::NeoForge, "acl-neoforge"),
+            (ModLoader::Quilt, "acl-quilt"),
+        ];
+        let version_types = [
+            None,
+            Some(VersionType::Release),
+            Some(VersionType::Snapshot),
+            Some(VersionType::OldBeta),
+            Some(VersionType::OldAlpha),
+        ];
+
+        for (loader, expected_icon) in loaders {
+            for version_type in version_types {
+                assert_eq!(make_row(loader, version_type).icon(), expected_icon);
+            }
+        }
+    }
+}

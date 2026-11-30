@@ -803,9 +803,49 @@ mod tests {
         assert_eq!(config.force_wayland, None);
         assert_eq!(config.use_discrete_gpu, None);
         assert!(config.env_vars.is_empty());
+        assert_eq!(config.version_type, None);
 
         let err = InstanceConfig::new("../invalid", "Invalid", "1.21");
         assert!(matches!(err, Err(CoreError::InvalidInstanceId { .. })));
+    }
+
+    #[test]
+    fn test_instance_config_version_type_toml_serde() {
+        for version_type in [
+            None,
+            Some(VersionType::Release),
+            Some(VersionType::Snapshot),
+            Some(VersionType::OldBeta),
+            Some(VersionType::OldAlpha),
+        ] {
+            let mut config = InstanceConfig::new("vt-inst", "Version Type Instance", "1.21.1")
+                .expect("should create config");
+            config.version_type = version_type;
+
+            let serialized = toml::to_string_pretty(&config).expect("should serialize config");
+            let deserialized: InstanceConfig =
+                toml::from_str(&serialized).expect("should deserialize config");
+            assert_eq!(deserialized.version_type, version_type);
+        }
+
+        // Legacy configs without `version_type` should default to `None`.
+        let legacy_toml = r#"
+id = "legacy-inst"
+name = "Legacy Instance"
+game_version = "1.20.1"
+"#;
+        let legacy: InstanceConfig =
+            toml::from_str(legacy_toml).expect("legacy config without version_type should parse");
+        assert_eq!(legacy.version_type, None);
+
+        // Unknown `version_type` values should be rejected.
+        let invalid_toml = r#"
+id = "bad-inst"
+name = "Bad Instance"
+game_version = "1.20.1"
+version_type = "invalid"
+"#;
+        assert!(toml::from_str::<InstanceConfig>(invalid_toml).is_err());
     }
 
     #[test]
