@@ -8,7 +8,7 @@
         <file alias="icons/scalable/actions/acl-forge.svg" preprocess="xml-stripblanks">forge.svg</file>
         <file alias="icons/scalable/actions/acl-neoforge.svg" preprocess="xml-stripblanks">neoforge.svg</file>
         <file alias="icons/scalable/actions/acl-quilt.svg" preprocess="xml-stripblanks">quilt.svg</file>
-        <file alias="icons/scalable/actions/acl-steve.svg" preprocess="xml-stripblanks">steve.svg</file>
+        <file alias="icons/scalable/actions/acl-default-avatar.svg" preprocess="xml-stripblanks">default-avatar.svg</file>
         <file alias="icons/scalable/actions/acl-java-symbolic.svg" preprocess="xml-stripblanks">java-symbolic.svg</file>
     </gresource>
 </gresources>
