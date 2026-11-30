@@ -22,6 +22,7 @@ pub enum JavaSelectorInput {
         selected: Option<JavaInstallation>,
         language: Language,
     },
+    /// Only updates the subtitle; requires Sync to update the selected state.
     UpdateSelected(Option<JavaInstallation>),
     SetExpanded(bool),
 }

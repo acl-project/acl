@@ -716,13 +716,13 @@ impl SimpleComponent for SettingsPage {
                 Ok(()) => {
                     if self.config.write().remove_java(&path) {
                         self.sync_java_selector();
+                        let _ = sender.output(SettingsOutput::JavaRemoved(path));
                         self.save_config(&sender);
                     }
                     let _ = sender.output(SettingsOutput::ShowToast(t!(
                         "settings-toast-delete-java-success",
                         "Deleted Java runtime."
                     )));
-                    let _ = sender.output(SettingsOutput::JavaRemoved(path));
                 }
                 Err(err) => {
                     let _ = sender.output(SettingsOutput::ShowToast(err));

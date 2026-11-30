@@ -839,7 +839,7 @@ impl SimpleComponent for AppModel {
                         ins.config.java = None;
                         if let Err(err) = ins.save_config() {
                             warn!(
-                                "Failed to remove java {} in instance {}: {}",
+                                "Failed to remove Java {} in instance {}: {}",
                                 path.display(),
                                 ins.id(),
                                 err
