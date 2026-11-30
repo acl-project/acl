@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use acl_common::Language;
 use acl_common::platform::is_flatpak;
 use acl_common::string::{format_env_vars, parse_env_vars};
-use acl_core::java::JavaInstallation;
+use acl_core::java::{self, JavaInstallation, JavaSource};
 use acl_core::{LauncherConfig, LauncherDirs};
 use acl_minecraft::DownloadSource;
 use libadwaita::prelude::*;
@@ -18,6 +19,13 @@ use crate::i18n::{LocalizeError, apply_language};
 use crate::t;
 use acl_core::system::memory_info;
 
+#[derive(Debug, PartialEq, Eq)]
+struct JavaRowsSnapshot {
+    java_list: Vec<JavaInstallation>,
+    selected_path: Option<PathBuf>,
+    language: Language,
+}
+
 #[derive(Debug, Clone)]
 pub struct SettingsInit {
     pub config: Arc<SharedState<LauncherConfig>>,
@@ -27,7 +35,9 @@ pub struct SettingsInit {
 pub struct SettingsPage {
     config: Arc<SharedState<LauncherConfig>>,
     dirs: LauncherDirs,
-    java_model: gtk::StringList,
+    java_expander: adw::ExpanderRow,
+    java_rows: Vec<adw::ActionRow>,
+    java_rows_snapshot: Option<JavaRowsSnapshot>,
     language_model: gtk::StringList,
     /// Set when max memory changes; cleared after it has been persisted.
     max_memory_dirty: bool,
@@ -35,6 +45,8 @@ pub struct SettingsPage {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SettingsOutput {
+    /// Cleans up instance-specific Java settings when the corresponding global Java installation has been removed.
+    JavaRemoved(PathBuf),
     ShowToast(String),
 }
 
@@ -46,7 +58,7 @@ pub enum SettingsInput {
     CommitMaxMemory,
     SetMaxConcurrentDownloads(usize),
     SetCloseOnLaunch(bool),
-    SelectDefaultJava(usize),
+    SelectDefaultJava(Option<PathBuf>),
     ScanJava,
     SaveConfig, // Trigger a save when the mouse is released or focus is lost.
     SelectDownloadSource(DownloadSource),
@@ -60,6 +72,12 @@ pub enum SettingsInput {
     ImportJava,
     JavaImported(Result<JavaInstallation, String>),
     JavaScanned(Vec<JavaInstallation>),
+    RequestRemoveJava(JavaInstallation),
+    ConfirmRemoveJava(JavaInstallation),
+    JavaRemoved {
+        path: PathBuf,
+        result: Result<(), String>,
+    },
     Refresh,
 }
 
@@ -76,34 +94,131 @@ impl SettingsPage {
         }
     }
 
-    fn refresh_java_model(&mut self) {
-        let cfg = self.config.read();
+    fn rebuild_java_rows(&mut self, sender: &ComponentSender<Self>) {
+        let snapshot = {
+            let cfg = self.config.read();
+            let selected_path = cfg
+                .default_java
+                .as_ref()
+                .filter(|def| cfg.java_list.iter().any(|j| j.path == def.path))
+                .map(|def| def.path.clone());
 
-        let mut java_names: Vec<String> = Vec::with_capacity(cfg.java_list.len() + 1);
-        java_names.push(t!("settings-java-auto-detect", "Auto-detect (Recommended)"));
-        java_names.extend(cfg.java_list.iter().map(|j| {
-            let vendor = j.info.vendor.as_deref().unwrap_or("Java");
-            format!("{} {}", vendor, j.info.version)
-        }));
+            JavaRowsSnapshot {
+                java_list: cfg.java_list.clone(),
+                selected_path,
+                language: cfg.language,
+            }
+        };
 
-        let name_refs: Vec<&str> = java_names.iter().map(|s| s.as_str()).collect();
+        if self.java_rows_snapshot.as_ref() == Some(&snapshot) {
+            return;
+        }
 
-        self.java_model
-            .splice(0, self.java_model.n_items(), &name_refs);
+        for row in self.java_rows.drain(..) {
+            self.java_expander.remove(&row);
+        }
+
+        let auto_check = gtk::CheckButton::builder()
+            .valign(gtk::Align::Center)
+            .active(snapshot.selected_path.is_none())
+            .build();
+
+        let auto_row = adw::ActionRow::builder()
+            .use_markup(false)
+            .title(t!("settings-java-auto-detect", "Auto-detect (Recommended)"))
+            .subtitle(t!(
+                "settings-java-runtime-subtitle",
+                "Automatically match based on game version"
+            ))
+            .activatable_widget(&auto_check)
+            .build();
+        auto_row.add_prefix(&auto_check);
+
+        let sender_c = sender.clone();
+        auto_check.connect_toggled(move |btn| {
+            if btn.is_active() {
+                sender_c.input(SettingsInput::SelectDefaultJava(None));
+            }
+        });
+
+        self.java_expander.add_row(&auto_row);
+        self.java_rows.push(auto_row);
+
+        for java in &snapshot.java_list {
+            let is_selected = snapshot.selected_path.as_deref() == Some(java.path.as_path());
+            let check = gtk::CheckButton::builder()
+                .valign(gtk::Align::Center)
+                .group(&auto_check)
+                .active(is_selected)
+                .build();
+
+            let vendor = java.info.vendor.as_deref().unwrap_or("Java");
+            let title = format!("{} {}", vendor, java.info.version);
+            let subtitle = java.path.display().to_string();
+
+            let row = adw::ActionRow::builder()
+                .use_markup(false)
+                .title(&title)
+                .subtitle(&subtitle)
+                .subtitle_lines(1)
+                .activatable_widget(&check)
+                .build();
+            row.add_prefix(&check);
+
+            let sender_c = sender.clone();
+            let path = java.path.clone();
+            check.connect_toggled(move |btn| {
+                if btn.is_active() {
+                    sender_c.input(SettingsInput::SelectDefaultJava(Some(path.clone())));
+                }
+            });
+
+            // Do not show a delete button for Discovered; differentiate tooltips for Imported and Managed
+            let remove_tooltip = match java.source {
+                JavaSource::Imported => {
+                    Some(t!("settings-java-remove-tooltip", "Remove from list"))
+                }
+                JavaSource::Managed => Some(t!(
+                    "settings-java-delete-tooltip",
+                    "Delete managed Java runtime"
+                )),
+                JavaSource::Discovered => None,
+            };
+
+            if let Some(tooltip) = remove_tooltip {
+                let delete_btn = gtk::Button::builder()
+                    .icon_name("user-trash-symbolic")
+                    .valign(gtk::Align::Center)
+                    .css_classes(["flat"])
+                    .tooltip_text(&tooltip)
+                    .build();
+
+                let sender_c = sender.clone();
+                let java_c = java.clone();
+                delete_btn.connect_clicked(move |_| {
+                    sender_c.input(SettingsInput::RequestRemoveJava(java_c.clone()));
+                });
+                row.add_suffix(&delete_btn);
+            }
+
+            self.java_expander.add_row(&row);
+            self.java_rows.push(row);
+        }
+        self.java_rows_snapshot = Some(snapshot);
     }
 
-    /// Calculate the index of the default-selected Java.
-    fn default_java_index(&self) -> u32 {
+    fn current_java_summary(&self) -> String {
         let cfg = self.config.read();
-
-        match &cfg.default_java {
-            None => 0,
-            Some(def) => cfg
-                .java_list
-                .iter()
-                .position(|j| j.path == def.path)
-                .map(|pos| (pos + 1) as u32)
-                .unwrap_or(0),
+        match cfg
+            .default_java
+            .as_ref()
+            .filter(|def| cfg.java_list.iter().any(|j| j.path == def.path))
+        {
+            None => t!("settings-java-auto-detect", "Auto-detect (Recommended)"),
+            Some(j) => {
+                let vendor = j.info.vendor.as_deref().unwrap_or("Java");
+                format!("{vendor} {}", j.info.version)
+            }
         }
     }
 
@@ -294,24 +409,13 @@ impl SimpleComponent for SettingsPage {
                     },
 
                 },
-                add = &adw::ComboRow {
+                #[local_ref]
+                add = java_expander -> adw::ExpanderRow {
                     #[watch]
-                    set_title: &t!("settings-java-runtime-title","Java Runtime"),
+                    set_title: &t!("settings-java-runtime-title", "Java Runtime"),
                     #[watch]
-                    set_subtitle: &model.config.read().default_java.as_ref().map_or_else(
-                        || t!("settings-java-runtime-subtitle","Automatically match based on game version"),
-                        |j| j.path.display().to_string(),
-                    ),
-                    set_model: Some(&java_model),
-                    #[watch]
-                    set_selected: model.default_java_index(),
-                    connect_selected_notify[sender] => move |row| {
-                        let idx = row.selected();
-                        if idx != gtk::INVALID_LIST_POSITION {
-                            sender.input(SettingsInput::SelectDefaultJava(idx as usize));
-                            sender.input(SettingsInput::SaveConfig);
-                        }
-                    }
+                    set_subtitle: &model.current_java_summary(),
+                    set_use_markup: false,
                 }
             },
 
@@ -462,7 +566,6 @@ impl SimpleComponent for SettingsPage {
         root: Self::Root,
         sender: relm4::prelude::ComponentSender<Self>,
     ) -> relm4::prelude::ComponentParts<Self> {
-        let java_model = gtk::StringList::new(&[]);
         let language_model = gtk::StringList::new(&[]);
 
         let download_source_model = gtk::StringList::new(
@@ -478,14 +581,17 @@ impl SimpleComponent for SettingsPage {
         let mut model = SettingsPage {
             config: init.config,
             dirs: init.dirs,
-            java_model: java_model.clone(),
+            java_expander: adw::ExpanderRow::new(),
+            java_rows: Vec::new(),
+            java_rows_snapshot: None,
             language_model: language_model.clone(),
             max_memory_dirty: false,
         };
 
-        model.refresh_java_model();
+        model.rebuild_java_rows(&sender);
         model.refresh_language_model();
 
+        let java_expander = &model.java_expander;
         let widgets = view_output!();
 
         ComponentParts { model, widgets }
@@ -522,14 +628,24 @@ impl SimpleComponent for SettingsPage {
             SettingsInput::SetCloseOnLaunch(val) => {
                 self.update_field(val, |c| &mut c.close_launcher_on_launch, &sender);
             }
-            SettingsInput::SelectDefaultJava(index) => {
-                let mut cfg = self.config.write();
-                if index == 0 {
-                    cfg.default_java = None;
-                } else if let Some(java) = cfg.java_list.get(index - 1).cloned() {
-                    cfg.default_java = Some(java);
-                }
-                drop(cfg);
+            SettingsInput::SelectDefaultJava(path) => {
+                let selected = {
+                    let cfg = self.config.read();
+                    let selected = match path {
+                        None => None,
+                        Some(ref p) => match cfg.java_list.iter().find(|j| j.path == *p).cloned() {
+                            Some(java) => Some(java),
+                            None => return,
+                        },
+                    };
+                    if cfg.default_java == selected {
+                        return;
+                    }
+                    selected
+                };
+
+                self.config.write().default_java = selected;
+                self.save_config(&sender);
             }
             SettingsInput::ScanJava => {
                 let runtimes_dir = self.dirs.runtimes_dir();
@@ -564,7 +680,7 @@ impl SimpleComponent for SettingsPage {
                 }
             }
             SettingsInput::Refresh => {
-                self.refresh_java_model();
+                self.rebuild_java_rows(&sender);
                 self.refresh_language_model();
             }
             SettingsInput::SetForceWayland(val) => {
@@ -587,7 +703,7 @@ impl SimpleComponent for SettingsPage {
             }
             SettingsInput::JavaScanned(discovered) => {
                 let changed = self.config.write().apply_discovered_java(discovered);
-                self.refresh_java_model();
+                self.rebuild_java_rows(&sender);
                 if changed {
                     self.save_config(&sender);
                 }
@@ -626,7 +742,7 @@ impl SimpleComponent for SettingsPage {
                     let version = java.info.version.clone();
                     let added = self.config.write().add_java(java);
                     if added {
-                        self.refresh_java_model();
+                        self.rebuild_java_rows(&sender);
                         self.save_config(&sender);
                         let _ = sender.output(SettingsOutput::ShowToast(t!(
                             "settings-toast-import-java-success",
@@ -639,6 +755,99 @@ impl SimpleComponent for SettingsPage {
                             "This Java runtime is already in the list."
                         )));
                     }
+                }
+                Err(err) => {
+                    let _ = sender.output(SettingsOutput::ShowToast(err));
+                }
+            },
+            SettingsInput::RequestRemoveJava(java) => {
+                let vendor = java.info.vendor.as_deref().unwrap_or("Java");
+                let name = format!("{vendor} {}", java.info.version);
+
+                let (heading, body, confirm_label) = match java.source {
+                    JavaSource::Imported => (
+                        t!(
+                            "settings-java-remove-dialog-heading",
+                            "Remove Java Runtime?"
+                        ),
+                        t!(
+                            "settings-java-remove-dialog-body",
+                            "\"{name}\" will only be removed from the launcher list. Its files on disk will not be deleted.",
+                            name = name
+                        ),
+                        t!("settings-java-remove-dialog-confirm", "Remove"),
+                    ),
+                    JavaSource::Managed => (
+                        t!(
+                            "settings-java-delete-dialog-heading",
+                            "Delete Java Runtime?"
+                        ),
+                        t!(
+                            "settings-java-delete-dialog-body",
+                            "Are you sure you want to permanently delete \"{name}\" and its files?",
+                            name = name
+                        ),
+                        t!("settings-java-delete-dialog-confirm", "Delete"),
+                    ),
+                    JavaSource::Discovered => return,
+                };
+
+                let dialog = adw::AlertDialog::builder()
+                    .heading(&heading)
+                    .body(&body)
+                    .build();
+
+                dialog.add_response(
+                    "cancel",
+                    &t!("settings-java-remove-dialog-cancel", "Cancel"),
+                );
+                dialog.add_response("confirm", &confirm_label);
+                dialog.set_response_appearance("confirm", adw::ResponseAppearance::Destructive);
+                dialog.set_default_response(Some("cancel"));
+                dialog.set_close_response("cancel");
+
+                let sender_c = sender.clone();
+                dialog.connect_response(Some("confirm"), move |_, _| {
+                    sender_c.input(SettingsInput::ConfirmRemoveJava(java.clone()));
+                });
+
+                dialog.present(Some(&self.java_expander));
+            }
+            SettingsInput::ConfirmRemoveJava(java) => match java.source {
+                JavaSource::Imported => {
+                    if self.config.write().remove_java(&java.path) {
+                        self.rebuild_java_rows(&sender);
+                        self.save_config(&sender);
+                        let _ = sender.output(SettingsOutput::ShowToast(t!(
+                            "settings-toast-remove-java-success",
+                            "Removed Java from the list."
+                        )));
+                        let _ = sender.output(SettingsOutput::JavaRemoved(java.path));
+                    }
+                }
+                JavaSource::Managed => {
+                    let runtimes_dir = self.dirs.runtimes_dir();
+                    let path = java.path.clone();
+                    let sender_c = sender.clone();
+                    relm4::tokio::task::spawn_blocking(move || {
+                        let result = java::remove_managed_java_dir(&path, &runtimes_dir)
+                            .map_err(|e| e.to_i18n());
+                        sender_c.input(SettingsInput::JavaRemoved { path, result });
+                    });
+                }
+                JavaSource::Discovered => {}
+            },
+            SettingsInput::JavaRemoved { path, result } => match result {
+                Ok(()) => {
+                    if self.config.write().remove_java(&path) {
+                        self.rebuild_java_rows(&sender);
+                        self.save_config(&sender);
+                    }
+                    let _ = sender.output(SettingsOutput::ShowToast(t!(
+                        "settings-toast-delete-java-success",
+                        "Deleted Java runtime."
+                    )));
+                    let _ = sender.output(SettingsOutput::JavaRemoved(path));
                 }
                 Err(err) => {
                     let _ = sender.output(SettingsOutput::ShowToast(err));

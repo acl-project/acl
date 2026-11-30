@@ -195,6 +195,22 @@ impl LauncherConfig {
         java::sort_java_installations(&mut self.java_list);
         true
     }
+
+    /// Removes a Java installation by path, resetting `default_java` if it matched.
+    /// Does not delete files from the local disk.
+    /// Returns `true` if the configuration changed.
+    pub fn remove_java(&mut self, path: &Path) -> bool {
+        let old_len = self.java_list.len();
+        self.java_list.retain(|j| j.path != path);
+        let mut changed = self.java_list.len() != old_len;
+
+        if self.default_java.as_ref().is_some_and(|j| j.path == path) {
+            self.default_java = None;
+            changed = true;
+        }
+
+        changed
+    }
 }
 
 #[cfg(test)]

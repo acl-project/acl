@@ -353,6 +353,56 @@ pub fn import_java(input_path: &Path) -> Result<JavaInstallation> {
     probe_java_with_source(&normal, JavaSource::Imported)
 }
 
+/// Resolves the managed runtime root (`<runtimes_dir>/<provider>/<dir>`)
+/// from a `.../bin/java` executable path, rejecting anything outside `runtimes_dir`.
+pub fn managed_java_root_dir(java_path: &Path, runtimes_dir: &Path) -> Option<PathBuf> {
+    let base = fs::canonicalize(runtimes_dir).unwrap_or_else(|_| runtimes_dir.to_path_buf());
+    let candidate = fs::canonicalize(java_path).unwrap_or_else(|_| java_path.to_path_buf());
+
+    let rel = candidate.strip_prefix(&base).ok()?;
+    let mut comps = rel.components();
+
+    let provider = comps.next()?.as_os_str().to_str()?;
+    let version_dir = comps.next()?;
+    let bin = comps.next()?;
+    let exe = comps.next()?;
+    if comps.next().is_some() {
+        return None;
+    }
+
+    let valid_provider = JavaProvider::ALL.iter().any(|p| p.as_str() == provider);
+    if !valid_provider
+        || !matches!(version_dir, std::path::Component::Normal(_))
+        || bin.as_os_str() != "bin"
+        || exe.as_os_str() != "java"
+    {
+        return None;
+    }
+
+    Some(base.join(provider).join(version_dir))
+}
+
+/// Deletes the directory of a launcher-managed Java runtime from disk.
+pub fn remove_managed_java_dir(java_path: &Path, runtimes_dir: &Path) -> Result<()> {
+    let root_dir = managed_java_root_dir(java_path, runtimes_dir).ok_or_else(|| CoreError::Io {
+        path: java_path.to_path_buf(),
+        source: std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "Java path is not inside managed runtimes directory",
+        ),
+    })?;
+
+    match fs::remove_dir_all(&root_dir) {
+        Ok(()) => Ok(()),
+        // Directory already gone: treat as removed so config can still be cleaned up.
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(source) => Err(CoreError::Io {
+            path: root_dir,
+            source,
+        }),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
