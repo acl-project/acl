@@ -38,6 +38,7 @@ impl InstanceRow {
             self.instance.config.mod_loader.label()
         )
     }
+
     fn icon(&self) -> &'static str {
         match self.instance.config.mod_loader {
             ModLoader::Fabric => "acl-fabric",

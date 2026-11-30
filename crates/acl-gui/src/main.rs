@@ -37,7 +37,10 @@ fn register_icons() {
         gtk::glib::Bytes::from_static(include_bytes!(concat!(env!("OUT_DIR"), "/acl.gresource")));
     match gtk::gio::Resource::from_data(&bytes) {
         Ok(resource) => gtk::gio::resources_register(&resource),
-        Err(err) => error!("Failed to register embedded icon resources: {err}"),
+        Err(err) => {
+            error!("Failed to register embedded icon resources: {err}");
+            return;
+        }
     }
 
     if let Some(display) = gtk::gdk::Display::default() {
