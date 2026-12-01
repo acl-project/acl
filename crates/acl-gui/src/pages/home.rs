@@ -807,6 +807,7 @@ impl Component for HomePage {
                                 connect_clicked => HomeInput::OpenInstanceSettings,
                             },
 
+                            #[name = "instance_dropdown"]
                             add_suffix = &gtk::DropDown {
                                 add_css_class: "flat",
                                 add_css_class: "home-selector",
@@ -838,6 +839,7 @@ impl Component for HomePage {
                                 set_icon_name: Some("avatar-default-symbolic"),
                             },
 
+                            #[name = "account_dropdown"]
                             add_suffix = &gtk::DropDown {
                                 add_css_class: "flat",
                                 add_css_class: "home-selector",
@@ -984,6 +986,15 @@ impl Component for HomePage {
         model.refresh_models();
 
         let widgets = view_output!();
+
+        // Libadwaita < 1.10 does not support `.flat` directly on `GtkDropDown`;
+        // apply `.flat` to its internal toggle button for compatibility.
+        for dropdown in [&widgets.instance_dropdown, &widgets.account_dropdown] {
+            if let Some(button) = dropdown.first_child() {
+                button.add_css_class("flat");
+            }
+        }
+
         ComponentParts { model, widgets }
     }
 
