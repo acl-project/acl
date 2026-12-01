@@ -2,9 +2,10 @@
         <img src="assets/icons/launcher.svg" width="128" height="128" alt="Adwaita Craft Launcher" />
         <h1>ACL - Adwaita Craft Launcher</h1>
         <p>A native GNOME-style Minecraft launcher built with GTK 4, libadwaita, and Relm4.</p>
+        <p>English | <a href="README_zh-CN.md">简体中文</a></p>
         <p>
             <a href="https://github.com/acl-project/acl/releases">
-                <img src="https://img.shields.io/github/v/release/acl-project/acl?include_prereleases style=flat-square" alt="Release" />
+                <img src="https://img.shields.io/github/v/release/acl-project/acl?include_prereleases&style=flat-square" alt="Release" />
             </a>
             <a href="https://github.com/acl-project/acl/actions/workflows/ci.yaml">
                 <img src="https://img.shields.io/github/actions/workflow/status/acl-project/acl/ci.yaml?branch=main&style=flat-square&label=CI" alt="CI" />
@@ -41,27 +42,22 @@
 
 ## Features
 
-### Designed for Modern Linux Desktops
-
-- **Native GNOME & libadwaita UI**: Built from the ground up with GTK 4, libadwaita, and Relm4, following GNOME HIG with seamless light/dark theme integration and English / Simplified Chinese localization.
-- **100% Non-Blocking Downloads**: Every game, loader, mod, modpack, and Java download runs asynchronously in the built-in **Tasks** view — zero blocking progress popups, so you can keep browsing and managing instances without interruption.
-- **Strict Single-Window Experience**: Dialogs are intentionally restrained and strictly **in-app** (using libadwaita in-window dialogs and navigation views). ACL never spawns detached top-level popup windows outside the main window.
-- **First-Class Wayland & Tiling WM Support**: Thanks to native GTK 4 Wayland support and a strict single-window architecture with no stray popup windows, ACL behaves cleanly on Wayland and tiling window managers (Hyprland, Sway, Niri, etc.) with zero floating-window chaos.
-- **No Plaintext Credentials on Disk**: Microsoft OAuth tokens are stored strictly in the system keyring (Secret Service) with automatic token refresh, and are **never** written to disk in plaintext — if keyring storage is unavailable, ACL fails safely instead of falling back to plaintext files.
-
-### Complete Minecraft Workflow
-
-- **Mod Loaders & Modpacks**: Vanilla, Fabric, Quilt, Forge, and NeoForge support, plus Modrinth and Curseforge modpack installation.
-- **Integrated Download Center**: Browse and download Mods, Modpacks, Resource Packs, and Shaders from Modrinth and CurseForge, with manual download fallback and BMCLAPI mirror support.
-- **Built-in Java Management**: Auto-detect local Java runtimes or download Adoptium and Azul Zulu builds directly inside the launcher.
-- **Isolated Instances**: Per-instance directories with customizable memory, JVM arguments, launch environment, discrete GPU selection, and daily file logging.
+- **Native GTK 4 / libadwaita Interface**: Follows GNOME design conventions with automatic light/dark theme support and English / Simplified Chinese localization.
+- **Non-Blocking Downloads**: Game versions, mod loaders, mods, modpacks, and Java runtimes are downloaded asynchronously in the **Tasks** view, without blocking progress dialogs.
+- **Single-Window Design**: Dialogs are kept minimal and presented strictly in-window via libadwaita dialogs and navigation views, without spawning external top-level popup windows.
+- **Wayland and Tiling WM Friendly**: Native GTK 4 Wayland support combined with the single-window design prevents stray floating popups on Wayland and tiling window managers (such as Hyprland, Sway, and Niri).
+- **No Plaintext Credentials on Disk**: Microsoft OAuth tokens are stored exclusively in the system keyring (Secret Service) with automatic token refresh. If the keyring is unavailable, ACL returns an error rather than falling back to plaintext storage.
+- **Mod Loaders & Modpacks**: Supports Vanilla, Fabric, Quilt, Forge, and NeoForge, as well as Modrinth and CurseForge modpack installation.
+- **Integrated Download Center**: Browse and install Mods, Modpacks, Resource Packs, and Shaders from Modrinth and CurseForge, with manual download fallback and BMCLAPI mirror support.
+- **Built-in Java Management**: Detects local Java installations and downloads Adoptium or Azul Zulu runtimes directly inside the launcher.
+- **Isolated Instances**: Per-instance game directories with configurable memory limits, JVM arguments, environment variables, discrete GPU selection, and daily file logging.
 
 ## Installation
 
 Download the latest packages from the [GitHub Releases](https://github.com/acl-project/acl/releases) page.
 
 > **Note**  
-> ACL uses newer GTK 4 (`>= 4.22`) and libadwaita (`>= 1.9`) APIs. If you are on an older LTS Linux distribution, please use **Flatpak**.
+> ACL uses newer GTK 4 (`>= 4.22`) and libadwaita (`>= 1.9`) APIs. If you are on an older LTS Linux distribution, please use **Flatpak** or **AppImage**.
 
 ### Flatpak (Recommended)
 
@@ -177,4 +173,4 @@ cargo test --workspace
 
 ## License
 
-This project is open source under the GPL-3.0 license. See `/LICENSE` for details.
+This project is open source under the GPL-3.0-or-later license. See `/LICENSE` for details.
