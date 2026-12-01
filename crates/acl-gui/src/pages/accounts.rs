@@ -471,24 +471,20 @@ impl Component for AccountsPage {
             }
 
             AccountsInput::RemoveAccount(uuid) => {
-                let is_microsoft = self
-                    .accounts
-                    .read()
-                    .accounts()
-                    .iter()
-                    .any(|a| a.uuid == uuid && a.account_type == AccountType::Microsoft);
+                let is_microsoft = match self.accounts.write().remove_account(uuid) {
+                    Ok(account) => account.account_type == AccountType::Microsoft,
+                    Err(err) => {
+                        error!("Failed to remove account: {err}");
+                        let msg = t!(
+                            "accounts-error-remove-account",
+                            "Failed to remove account: {err}",
+                            err = err
+                        );
 
-                if let Err(err) = self.accounts.write().remove_account(uuid) {
-                    error!("Failed to remove account: {err}");
-                    let msg = t!(
-                        "accounts-error-remove-account",
-                        "Failed to remove account: {err}",
-                        err = err
-                    );
-
-                    let _ = sender.output(AccountsOutput::ShowToast(msg));
-                    return;
-                }
+                        let _ = sender.output(AccountsOutput::ShowToast(msg));
+                        return;
+                    }
+                };
                 self.save_accounts(&sender);
                 self.rebuild_rows();
 

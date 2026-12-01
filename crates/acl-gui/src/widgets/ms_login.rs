@@ -13,6 +13,7 @@ use relm4::tokio::task::AbortHandle;
 use relm4::{SharedState, prelude::*};
 use tracing::{error, info};
 
+use crate::i18n::LocalizeError;
 use crate::t;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -131,7 +132,7 @@ impl MsLoginDialog {
 
                 CredentialStore::set(login_res.account.uuid, &login_res.tokens)
                     .await
-                    .map_err(|err| err.to_string())?;
+                    .map_err(|err| err.to_i18n())?;
 
                 Ok(login_res.account)
             }

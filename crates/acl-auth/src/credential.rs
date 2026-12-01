@@ -22,9 +22,10 @@ impl CredentialStore {
     pub async fn set(uuid: Uuid, tokens: &MicrosoftTokenBundle) -> Result<()> {
         let keyring = Keyring::new().await?;
         let attrs = Self::attrs(uuid);
-        // Store as a String rather than raw bytes (`u8`). Since `u8` isn't encrypted anyway,
-        // unauthorized access implies a system-level compromise rather than a launcher flaw.
-        // Using a String also makes the JSON human-readable in tools like Seahorse instead of a binary blob.
+        // Store as `Secret::text` (String) rather than `Secret::blob` (`Vec<u8>`).
+        // Both are encrypted at rest by the underlying keyring/portal; using text only sets
+        // the appropriate MIME type so the JSON remains human-readable in tools like Seahorse
+        // instead of appearing as an opaque binary blob.
         let payload = serde_json::to_string(tokens)?;
         let label = format!("Adwaita Craft Launcher ({uuid})");
         keyring
