@@ -30,6 +30,7 @@ pub const APP_ID: &str = "io.github.acl_project.AdwaitaCraftLauncher";
 fn init_logging(logs_dir: &Path) -> Option<WorkerGuard> {
     let mut filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
 
+    // Avoid logging update_cmd_with_view framework logs and full reqwest request bodies, as they may contain sensitive information.
     for directive in ["relm4=warn", "reqwest=warn", "hyper=warn"] {
         if let Ok(parsed) = directive.parse() {
             filter = filter.add_directive(parsed);
@@ -38,13 +39,19 @@ fn init_logging(logs_dir: &Path) -> Option<WorkerGuard> {
 
     let stdout_layer = fmt::layer();
 
-    let (file_layer, guard) = match RollingFileAppender::builder()
-        .rotation(Rotation::DAILY)
-        .filename_prefix("acl")
-        .filename_suffix("log")
-        .max_log_files(7)
-        .build(logs_dir)
-    {
+    let file_appender = std::fs::create_dir_all(logs_dir)
+        .map_err(|err| err.to_string())
+        .and_then(|()| {
+            RollingFileAppender::builder()
+                .rotation(Rotation::DAILY)
+                .filename_prefix("acl")
+                .filename_suffix("log")
+                .max_log_files(7)
+                .build(logs_dir)
+                .map_err(|err| err.to_string())
+        });
+
+    let (file_layer, guard) = match file_appender {
         Ok(appender) => {
             let (non_blocking, guard) = tracing_appender::non_blocking(appender);
             let layer = fmt::layer().with_ansi(false).with_writer(non_blocking);
@@ -91,6 +98,7 @@ fn main() -> ExitCode {
         }
     };
 
+    // Retain the guard for the entire lifetime of the program; do not bind to `_`.
     let _log_guard = init_logging(&dirs.logs_dir());
 
     info!("Starting Adwaita Craft Launcher");
