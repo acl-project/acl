@@ -471,16 +471,12 @@ impl Component for AccountsPage {
             }
 
             AccountsInput::RemoveAccount(uuid) => {
-                if let Err(err) = CredentialStore::delete(uuid) {
-                    error!("Failed to remove tokens: {err}");
-                    let msg = t!(
-                        "accounts-error-remove-tokens",
-                        "Failed to remove tokens: {err}",
-                        err = err
-                    );
-
-                    let _ = sender.output(AccountsOutput::ShowToast(msg));
-                }
+                let is_microsoft = self
+                    .accounts
+                    .read()
+                    .accounts()
+                    .iter()
+                    .any(|a| a.uuid == uuid && a.account_type == AccountType::Microsoft);
 
                 if let Err(err) = self.accounts.write().remove_account(uuid) {
                     error!("Failed to remove account: {err}");
@@ -495,6 +491,21 @@ impl Component for AccountsPage {
                 }
                 self.save_accounts(&sender);
                 self.rebuild_rows();
+
+                if is_microsoft {
+                    let out = sender.output_sender().clone();
+                    relm4::spawn(async move {
+                        if let Err(err) = CredentialStore::delete(uuid).await {
+                            error!("Failed to remove tokens: {err}");
+                            let msg = t!(
+                                "accounts-error-remove-tokens",
+                                "Failed to remove tokens: {err}",
+                                err = err
+                            );
+                            let _ = out.send(AccountsOutput::ShowToast(msg));
+                        }
+                    });
+                }
             }
 
             AccountsInput::OpenXboxStore => {

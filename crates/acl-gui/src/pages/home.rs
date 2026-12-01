@@ -264,7 +264,9 @@ impl HomePage {
         match account.account_type {
             AccountType::Offline => Ok("0".to_string()),
             AccountType::Microsoft => {
-                let tokens = CredentialStore::get(account.uuid).map_err(|err| err.to_i18n())?;
+                let tokens = CredentialStore::get(account.uuid)
+                    .await
+                    .map_err(|err| err.to_i18n())?;
                 // Return directly if the token has not expired
                 if !tokens.is_expired() {
                     return Ok(tokens.access_token);
@@ -289,7 +291,9 @@ impl HomePage {
                     return Err(t!("launch-error-uuid-mismatch", "UUIDs do not match").into());
                 }
 
-                CredentialStore::set(account.uuid, &res.tokens).map_err(|err| err.to_i18n())?;
+                CredentialStore::set(account.uuid, &res.tokens)
+                    .await
+                    .map_err(|err| err.to_i18n())?;
 
                 // Update username
                 if account.username != res.username {
