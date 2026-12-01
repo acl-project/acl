@@ -68,7 +68,7 @@ Download the latest packages from the [GitHub Releases](https://github.com/acl-p
 Works on virtually any Linux distribution with Flatpak installed:
 
 ```bash
-flatpak install --user adwaita-craft-launcher-x86_64.flatpak
+flatpak install --user adwaita-craft-launcher-*.flatpak
 flatpak run io.github.acl_project.AdwaitaCraftLauncher
 ```
 
@@ -77,8 +77,8 @@ flatpak run io.github.acl_project.AdwaitaCraftLauncher
 No installation required and compatible across distributions:
 
 ```bash
-chmod +x adwaita-craft-launcher-x86_64.AppImage
-./adwaita-craft-launcher-x86_64.AppImage
+chmod +x adwaita-craft-launcher-*.AppImage
+./adwaita-craft-launcher-*.AppImage
 ```
 
 ### Arch Linux (`.pkg.tar.zst`)

@@ -42,6 +42,8 @@ image = { workspace = true }
 lru = { workspace = true }
 parking_lot = { workspace = true }
 
+# Use cargo-deb to bypass the seven circles of debian/ directory hell
+# (control, rules, changelog, DEP-5 copyright, and other ancient rituals).
 [package.metadata.deb]
 name = "adwaita-craft-launcher"
 maintainer = "The Adwaita Craft Launcher Authors <104683324+zhenyan121@users.noreply.github.com>"
