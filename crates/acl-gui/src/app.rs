@@ -998,4 +998,78 @@ mod tests {
             assert!(parsed.is_err());
         }
     }
+
+    fn menu_item_string_attr(
+        model: &gtk::gio::MenuModel,
+        index: i32,
+        attribute: &str,
+    ) -> Option<String> {
+        model
+            .item_attribute_value(index, attribute, None)
+            .and_then(|value| value.get::<String>())
+    }
+
+    #[test]
+    fn test_populate_primary_menu_structure_and_actions() {
+        let menu = gtk::gio::Menu::new();
+        AppModel::populate_primary_menu(&menu);
+
+        assert_eq!(menu.n_items(), 2);
+
+        let tools_section = menu
+            .item_link(0, gtk::gio::MENU_LINK_SECTION)
+            .expect("first item should be the tools section");
+        assert_eq!(tools_section.n_items(), 1);
+        assert_eq!(
+            menu_item_string_attr(&tools_section, 0, gtk::gio::MENU_ATTRIBUTE_LABEL).as_deref(),
+            Some("Open Logs Folder")
+        );
+        assert_eq!(
+            menu_item_string_attr(&tools_section, 0, gtk::gio::MENU_ATTRIBUTE_ACTION).as_deref(),
+            Some("win.open-logs")
+        );
+
+        let app_section = menu
+            .item_link(1, gtk::gio::MENU_LINK_SECTION)
+            .expect("second item should be the app section");
+        assert_eq!(app_section.n_items(), 1);
+        assert_eq!(
+            menu_item_string_attr(&app_section, 0, gtk::gio::MENU_ATTRIBUTE_LABEL).as_deref(),
+            Some("About")
+        );
+        assert_eq!(
+            menu_item_string_attr(&app_section, 0, gtk::gio::MENU_ATTRIBUTE_ACTION).as_deref(),
+            Some("win.about")
+        );
+    }
+
+    #[test]
+    fn test_populate_primary_menu_clears_previous_items_on_refresh() {
+        let menu = gtk::gio::Menu::new();
+        menu.append(Some("Stale Entry"), Some("win.stale"));
+        assert_eq!(menu.n_items(), 1);
+
+        AppModel::populate_primary_menu(&menu);
+        AppModel::populate_primary_menu(&menu);
+
+        assert_eq!(menu.n_items(), 2);
+
+        let tools_section = menu
+            .item_link(0, gtk::gio::MENU_LINK_SECTION)
+            .expect("first item should be the tools section");
+        assert_eq!(tools_section.n_items(), 1);
+        assert_eq!(
+            menu_item_string_attr(&tools_section, 0, gtk::gio::MENU_ATTRIBUTE_ACTION).as_deref(),
+            Some("win.open-logs")
+        );
+
+        let app_section = menu
+            .item_link(1, gtk::gio::MENU_LINK_SECTION)
+            .expect("second item should be the app section");
+        assert_eq!(app_section.n_items(), 1);
+        assert_eq!(
+            menu_item_string_attr(&app_section, 0, gtk::gio::MENU_ATTRIBUTE_ACTION).as_deref(),
+            Some("win.about")
+        );
+    }
 }
