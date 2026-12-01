@@ -54,3 +54,32 @@ impl CredentialStore {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_credential_store_attrs() {
+        let nil_uuid = Uuid::nil();
+        assert_eq!(
+            CredentialStore::attrs(nil_uuid),
+            [
+                ("service", "adwaita-craft-launcher".to_string()),
+                ("username", nil_uuid.to_string()),
+            ]
+        );
+
+        let sample_uuid = Uuid::from_u128(0x1234_5678_9abc_def0_1234_5678_9abc_def0);
+        assert_eq!(
+            CredentialStore::attrs(sample_uuid),
+            [
+                ("service", "adwaita-craft-launcher".to_string()),
+                (
+                    "username",
+                    "12345678-9abc-def0-1234-56789abcdef0".to_string()
+                ),
+            ]
+        );
+    }
+}
