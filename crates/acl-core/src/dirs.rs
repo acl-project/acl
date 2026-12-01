@@ -51,6 +51,7 @@ impl LauncherDirs {
             &self.libraries_dir(),
             &self.versions_dir(),
             &self.runtimes_dir(),
+            &self.logs_dir(),
         ];
 
         for dir in dirs {
@@ -125,6 +126,13 @@ impl LauncherDirs {
     /// Path to the directory where the launcher installs Java environments.
     pub fn runtimes_dir(&self) -> PathBuf {
         self.data_dir.join("runtimes")
+    }
+
+    /// Directory containing the log files.
+    /// Note: All instances in this project are strictly isolated,
+    /// so the root 'logs' folder contains launcher logs rather than game logs.
+    pub fn logs_dir(&self) -> PathBuf {
+        self.data_dir.join("logs")
     }
 }
 

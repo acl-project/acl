@@ -11,25 +11,58 @@ pub mod skin;
 pub mod widgets;
 
 mod cache;
-use std::process::ExitCode;
+use std::{path::Path, process::ExitCode};
 
 use acl_core::LauncherDirs;
 use relm4::adw;
 
 use tracing::{error, info};
-use tracing_subscriber::EnvFilter;
+use tracing_appender::{
+    non_blocking::WorkerGuard,
+    rolling::{RollingFileAppender, Rotation},
+};
+use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::app::AppModel;
 
 pub const APP_ID: &str = "io.github.acl_project.AdwaitaCraftLauncher";
 
-fn init_logging() {
-    let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info"))
-        .add_directive("relm4=warn".parse().unwrap()) // Avoid printing framework logs for update_cmd_with_view.
-        .add_directive("reqwest=warn".parse().unwrap()) // Avoid having reqwest print the full request body.
-        .add_directive("hyper=warn".parse().unwrap());
-    tracing_subscriber::fmt().with_env_filter(filter).init();
+fn init_logging(logs_dir: &Path) -> Option<WorkerGuard> {
+    let mut filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+
+    for directive in ["relm4=warn", "reqwest=warn", "hyper=warn"] {
+        if let Ok(parsed) = directive.parse() {
+            filter = filter.add_directive(parsed);
+        }
+    }
+
+    let stdout_layer = fmt::layer();
+
+    let (file_layer, guard) = match RollingFileAppender::builder()
+        .rotation(Rotation::DAILY)
+        .filename_prefix("acl")
+        .filename_suffix("log")
+        .max_log_files(7)
+        .build(logs_dir)
+    {
+        Ok(appender) => {
+            let (non_blocking, guard) = tracing_appender::non_blocking(appender);
+            let layer = fmt::layer().with_ansi(false).with_writer(non_blocking);
+            (Some(layer), Some(guard))
+        }
+        Err(err) => {
+            eprintln!("Failed to initialize file logging: {err}");
+            (None, None)
+        }
+    };
+
+    tracing_subscriber::registry()
+        .with(filter)
+        .with(stdout_layer)
+        .with(file_layer)
+        .init();
+
+    guard
 }
 
 fn register_icons() {
@@ -50,7 +83,15 @@ fn register_icons() {
 }
 
 fn main() -> ExitCode {
-    init_logging();
+    let dirs = match LauncherDirs::new() {
+        Ok(dirs) => dirs,
+        Err(err) => {
+            eprintln!("Failed to resolve launcher directories: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let _log_guard = init_logging(&dirs.logs_dir());
 
     info!("Starting Adwaita Craft Launcher");
 
@@ -60,14 +101,6 @@ fn main() -> ExitCode {
     }
 
     register_icons();
-
-    let dirs = match LauncherDirs::new() {
-        Ok(dirs) => dirs,
-        Err(err) => {
-            error!("Failed to resolve launcher directories: {err}");
-            return ExitCode::FAILURE;
-        }
-    };
 
     let app = relm4::RelmApp::new(APP_ID);
 
