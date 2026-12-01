@@ -69,7 +69,10 @@ pub fn show_about_dialog(parent: &impl IsA<gtk::Widget>, dirs: &LauncherDirs) {
 }
 
 fn build_debug_info(dirs: &LauncherDirs) -> String {
-    let session = std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "unknown".to_string());
+    let session = std::env::var("XDG_SESSION_TYPE")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "unknown".to_string());
     let total_mem_mb = memory_info().total / (1024 * 1024);
 
     format!(
