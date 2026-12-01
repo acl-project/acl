@@ -19,12 +19,12 @@ makedepends=(
     'glib2-devel'
     'libxml2'
     'pkgconf'
-    'rust'
 )
 optdepends=(
     'gnome-keyring: Secret Service keyring for securely storing Microsoft account tokens'
     'kwallet: Secret Service keyring on KDE Plasma'
 )
+options=(!debug !lto)
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 
 # In-tree PKGBUILD cannot store the checksum of the tag tarball that contains itself;

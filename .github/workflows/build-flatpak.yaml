@@ -62,7 +62,6 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            ${{ runner.temp }}/flatpak-state/cache
             ${{ runner.temp }}/flatpak-state/downloads
           key: flatpak-x86_64-${{ hashFiles('Cargo.lock', 'packaging/flatpak/io.github.acl_project.AdwaitaCraftLauncher.yml') }}
           restore-keys: |
@@ -72,15 +71,15 @@ jobs:
         run: |
           python3 -m pip install --break-system-packages aiohttp tomlkit pyyaml
           curl -fsSL \
-            https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/master/cargo/flatpak-cargo-generator.py \
+            https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/9d86d336a39b9af38b86f114b6ce5820fe260f91/cargo/flatpak-cargo-generator.py \
             -o "${RUNNER_TEMP}/flatpak-cargo-generator.py"
           python3 "${RUNNER_TEMP}/flatpak-cargo-generator.py" Cargo.lock \
             -o "${RUNNER_TEMP}/cargo-sources.json"
 
       - name: Prepare temporary manifest
         env:
-          CLIENT_ID: ${{ secrets.CLIENT_ID }}
-          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+          CLIENT_ID: ${{ inputs.package && secrets.CLIENT_ID || '' }}
+          CURSEFORGE_API_KEY: ${{ inputs.package && secrets.CURSEFORGE_API_KEY || '' }}
         run: python3 .github/scripts/prepare-flatpak-manifest.py
 
       - name: Build Flatpak

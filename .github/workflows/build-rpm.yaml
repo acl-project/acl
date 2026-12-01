@@ -44,8 +44,9 @@ jobs:
             BASE="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)"
             VER="${BASE}-dev"
           fi
-          # RPM uses '~' for prereleases so 0.1.0~rc.1 < 0.1.0
+          # RPM uses '~' for prereleases so 0.1.0~rc.1 < 0.1.0, and forbids '-' in Version
           RPMVER="${VER/-/\~}"
+          RPMVER="${RPMVER//-/.}"
           echo "rpmver=${RPMVER}" >> "${GITHUB_OUTPUT}"
 
       - name: Verify required secrets
@@ -81,8 +82,6 @@ jobs:
         env:
           CARGO_HOME: ${{ github.workspace }}/.ci-cache/cargo-home
           CARGO_TARGET_DIR: ${{ github.workspace }}/.ci-cache/target
-          CLIENT_ID: ${{ secrets.CLIENT_ID }}
-          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
         run: |
           mkdir -p "${CARGO_HOME}" "${CARGO_TARGET_DIR}"
           cargo build --release --locked -p acl-gui

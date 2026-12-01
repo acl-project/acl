@@ -80,8 +80,6 @@ jobs:
         env:
           CARGO_HOME: ${{ github.workspace }}/.ci-cache/cargo-home
           CARGO_TARGET_DIR: ${{ github.workspace }}/.ci-cache/target
-          CLIENT_ID: ${{ secrets.CLIENT_ID }}
-          CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
         run: |
           mkdir -p "${CARGO_HOME}" "${CARGO_TARGET_DIR}"
           cargo build --release --locked -p acl-gui

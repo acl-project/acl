@@ -116,20 +116,20 @@ Before building this project, make sure your environment meets the following req
 **Arch Linux:**
 
 ```bash
-sudo pacman -S --needed base-devel pkgconf gtk4 libadwaita openssl libsecret libxml2
+sudo pacman -S --needed base-devel pkgconf gtk4 libadwaita glib2-devel libxml2
 ```
 
 **Fedora (44+):**
 
 ```bash
-sudo dnf install -y gcc pkg-config gtk4-devel libadwaita-devel openssl-devel libsecret-devel libxml2
+sudo dnf install -y gcc pkg-config gtk4-devel libadwaita-devel glib2-devel libxml2
 ```
 
 **Ubuntu (26.04+):**
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y build-essential pkg-config libgtk-4-dev libadwaita-1-dev libssl-dev libsecret-1-dev libxml2-utils
+sudo apt-get install -y build-essential pkg-config libgtk-4-dev libadwaita-1-dev libxml2-utils
 ```
 
 ### 2. Build and Run
