@@ -131,7 +131,129 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::APP_ID;
+    use super::{APP_ID, init_logging};
+    use acl_common::fs::TempDirGuard;
+
+    /// Runs a test in an isolated single-test subprocess so global tracing
+    /// subscriber initialization cannot collide across tests.
+    fn run_in_isolated_subprocess(test_name: &str, env_var: &str) -> Option<std::process::Output> {
+        if std::env::var_os(env_var).is_some() {
+            return None;
+        }
+
+        let exe = std::env::current_exe().expect("failed to resolve current test executable");
+        let output = std::process::Command::new(exe)
+            .env(env_var, "1")
+            .env_remove("RUST_LOG")
+            .args(["--exact", test_name, "--test-threads=1", "--nocapture"])
+            .output()
+            .expect("failed to spawn isolated logging test subprocess");
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            output.status.success(),
+            "isolated logging test subprocess failed (status: {:?}):\nstdout:\n{stdout}\nstderr:\n{stderr}",
+            output.status,
+        );
+        assert!(
+            stdout.contains("1 passed;"),
+            "expected isolated subprocess to execute '{test_name}', got stdout:\n{stdout}"
+        );
+
+        Some(output)
+    }
+
+    #[test]
+    fn test_init_logging_creates_log_file_and_writes_plain_text() {
+        if let Some(output) = run_in_isolated_subprocess(
+            "tests::test_init_logging_creates_log_file_and_writes_plain_text",
+            "ACL_LOGGING_FILE_TEST_CHILD",
+        ) {
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            assert!(
+                stdout.contains("File logging test marker"),
+                "expected log message on stdout, got:\n{stdout}"
+            );
+            return;
+        }
+
+        let temp = TempDirGuard::create_in_temp("init_logging_file")
+            .expect("failed to create temp test dir");
+        let logs_dir = temp.path().join("nested").join("logs");
+        assert!(!logs_dir.exists());
+
+        let guard = init_logging(&logs_dir);
+        assert!(guard.is_some(), "file logging guard should be returned");
+        assert!(logs_dir.is_dir(), "logs directory should be created");
+
+        tracing::info!("File logging test marker");
+        // Dropping the guard flushes buffered records to disk before reading.
+        drop(guard);
+
+        let log_files: Vec<_> = std::fs::read_dir(&logs_dir)
+            .expect("failed to read logs directory")
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .filter(|path| {
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.starts_with("acl.") && name.ends_with(".log"))
+            })
+            .collect();
+
+        assert_eq!(
+            log_files.len(),
+            1,
+            "expected exactly one rotating log file in {}, found: {:?}",
+            logs_dir.display(),
+            log_files
+        );
+
+        let content =
+            std::fs::read_to_string(&log_files[0]).expect("failed to read generated log file");
+        assert!(
+            content.contains("File logging test marker"),
+            "expected log message in file, got:\n{content}"
+        );
+        assert!(
+            !content.contains('\x1b'),
+            "log file output should not contain ANSI escape codes, got:\n{content}"
+        );
+    }
+
+    #[test]
+    fn test_init_logging_falls_back_when_logs_dir_is_invalid() {
+        if let Some(output) = run_in_isolated_subprocess(
+            "tests::test_init_logging_falls_back_when_logs_dir_is_invalid",
+            "ACL_LOGGING_FALLBACK_TEST_CHILD",
+        ) {
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(
+                stderr.contains("Failed to initialize file logging:"),
+                "expected fallback error on stderr, got:\n{stderr}"
+            );
+            assert!(
+                stdout.contains("Stdout fallback test marker"),
+                "expected stdout logging to remain functional, got:\n{stdout}"
+            );
+            return;
+        }
+
+        let temp = TempDirGuard::create_in_temp("init_logging_fallback")
+            .expect("failed to create temp test dir");
+        let file_path = temp.path().join("not_a_dir");
+        std::fs::write(&file_path, b"occupied").expect("failed to create blocking file");
+
+        let guard = init_logging(&file_path);
+        assert!(
+            guard.is_none(),
+            "file logging should fall back to stdout when logs_dir is not a directory"
+        );
+
+        tracing::info!("Stdout fallback test marker");
+    }
 
     #[test]
     fn test_embedded_gresource_contains_expected_icons() {

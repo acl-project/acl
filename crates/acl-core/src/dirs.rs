@@ -159,6 +159,7 @@ mod tests {
         assert_eq!(dirs.versions_dir(), data_dir.join("versions"));
         assert_eq!(dirs.accounts_file(), config_dir.join("accounts.toml"));
         assert_eq!(dirs.runtimes_dir(), data_dir.join("runtimes"));
+        assert_eq!(dirs.logs_dir(), data_dir.join("logs"));
     }
 
     #[test]
@@ -179,6 +180,7 @@ mod tests {
         assert!(!dirs.libraries_dir().exists());
         assert!(!dirs.versions_dir().exists());
         assert!(!dirs.runtimes_dir().exists());
+        assert!(!dirs.logs_dir().exists());
 
         dirs.ensure_dirs_exist()
             .expect("failed to ensure dirs exist");
@@ -190,6 +192,7 @@ mod tests {
         assert!(dirs.libraries_dir().is_dir());
         assert!(dirs.versions_dir().is_dir());
         assert!(dirs.runtimes_dir().is_dir());
+        assert!(dirs.logs_dir().is_dir());
 
         #[cfg(unix)]
         {
@@ -207,6 +210,7 @@ mod tests {
         if let Ok(dirs) = LauncherDirs::new() {
             assert!(dirs.config_file().ends_with("config.toml"));
             assert!(dirs.instances_dir().ends_with("instances"));
+            assert!(dirs.logs_dir().ends_with("logs"));
         }
     }
 }
