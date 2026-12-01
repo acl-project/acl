@@ -27,7 +27,10 @@ use crate::{
     },
     skin::SkinCache,
     t,
-    widgets::ms_login::{MsLoginDialog, MsLoginInit, MsLoginInput, MsLoginOutput},
+    widgets::{
+        about,
+        ms_login::{MsLoginDialog, MsLoginInit, MsLoginInput, MsLoginOutput},
+    },
 };
 use acl_minecraft::{AssetItemData, AssetVersion, ModpackManifest, VersionEntry};
 use adw::prelude::*;
@@ -134,6 +137,7 @@ pub struct AppModel {
 
     instance_detail: Controller<InstanceDetail>,
     stack: adw::ViewStack,
+    primary_menu: gtk::gio::Menu,
 
     #[allow(dead_code)]
     config: Arc<SharedState<LauncherConfig>>,
@@ -161,6 +165,21 @@ impl AppModel {
             config: Arc::clone(&self.config),
             active_install: Arc::clone(&self.active_install),
         }
+    }
+    fn populate_primary_menu(menu: &gtk::gio::Menu) {
+        menu.remove_all();
+
+        let tools = gtk::gio::Menu::new();
+        tools.append(
+            Some(&t!("app-menu-open-logs", "Open Logs Folder")),
+            Some("win.open-logs"),
+        );
+
+        let app_section = gtk::gio::Menu::new();
+        app_section.append(Some(&t!("app-menu-about", "About")), Some("win.about"));
+
+        menu.append_section(None, &tools);
+        menu.append_section(None, &app_section);
     }
 }
 
@@ -206,6 +225,8 @@ pub enum AppMsg {
     LaunchBypass(String),
     JavaScanFinished(Vec<JavaInstallation>),
     JavaRemoved(PathBuf),
+    OpenLogsFolder,
+    ShowAbout,
     Refresh,
     Quit,
 }
@@ -219,7 +240,7 @@ impl SimpleComponent for AppModel {
     type Init = LauncherDirs;
 
     view! {
-
+        #[root]
         adw::ApplicationWindow {
             set_title: Some("Adwaita Craft Launcher"),
             set_default_width: 860,
@@ -268,7 +289,15 @@ impl SimpleComponent for AppModel {
 
                             #[wrap(Some)]
                             set_child = &adw::ToolbarView {
-                                add_top_bar = &adw::HeaderBar {},
+                                add_top_bar = &adw::HeaderBar {
+                                    pack_end = &gtk::MenuButton {
+                                        set_icon_name: "open-menu-symbolic",
+                                        set_primary: true,
+                                        #[watch]
+                                        set_tooltip_text: Some(&t!("app-menu-tooltip", "Main Menu")),
+                                        set_menu_model: Some(&model.primary_menu),
+                                    },
+                                },
                                 #[wrap(Some)]
                                 set_content = &gtk::Box {
                                     set_orientation: gtk::Orientation::Vertical,
@@ -353,7 +382,7 @@ impl SimpleComponent for AppModel {
                     set_visible_child_name: model.current_view.as_str(),
                 },
             },
-        }
+        },
     }
 
     fn init(
@@ -593,6 +622,23 @@ impl SimpleComponent for AppModel {
 
         config_state.subscribe(sender.input_sender(), |_| AppMsg::Refresh);
 
+        let open_logs_action = gtk::gio::SimpleAction::new("open-logs", None);
+        open_logs_action.connect_activate({
+            let sender = sender.clone();
+            move |_, _| sender.input(AppMsg::OpenLogsFolder)
+        });
+        root.add_action(&open_logs_action);
+
+        let about_action = gtk::gio::SimpleAction::new("about", None);
+        about_action.connect_activate({
+            let sender = sender.clone();
+            move |_, _| sender.input(AppMsg::ShowAbout)
+        });
+        root.add_action(&about_action);
+
+        let primary_menu = gtk::gio::Menu::new();
+        Self::populate_primary_menu(&primary_menu);
+
         let toast_overlay = adw::ToastOverlay::new();
         let model = AppModel {
             current_page: NavPage::Home,
@@ -609,6 +655,7 @@ impl SimpleComponent for AppModel {
             ms_login,
             instance_detail,
             stack: adw::ViewStack::new(),
+            primary_menu,
             config: config_state,
             accounts: accounts_state,
             instances: instances_state,
@@ -680,7 +727,9 @@ impl SimpleComponent for AppModel {
                     .set_title(Some(&NavPage::Settings.title()));
                 self.stack
                     .page(self.tasks_page.widget())
-                    .set_title(Some(&NavPage::Tasks.title()))
+                    .set_title(Some(&NavPage::Tasks.title()));
+
+                Self::populate_primary_menu(&self.primary_menu);
             }
             AppMsg::OpenInstanceDetail(id) => {
                 self.instance_detail
@@ -847,6 +896,36 @@ impl SimpleComponent for AppModel {
                         }
                     }
                 });
+            }
+            AppMsg::OpenLogsFolder => {
+                let logs_dir = self.dirs.logs_dir();
+                if let Err(err) = std::fs::create_dir_all(&logs_dir) {
+                    error!(
+                        "Failed to create logs directory '{}': {err}",
+                        logs_dir.display()
+                    );
+                    sender.input(AppMsg::ShowToast(t!(
+                        "app-error-open-logs",
+                        "Failed to open logs folder: {err}",
+                        err = err
+                    )));
+                    return;
+                }
+
+                let file = gtk::gio::File::for_path(&logs_dir);
+                let launcher = gtk::FileLauncher::new(Some(&file));
+                let window = self
+                    .toast_overlay
+                    .root()
+                    .and_then(|r| r.downcast::<gtk::Window>().ok());
+                launcher.launch(window.as_ref(), gtk::gio::Cancellable::NONE, move |res| {
+                    if let Err(err) = res {
+                        error!("Failed to open logs directory: {err}");
+                    }
+                });
+            }
+            AppMsg::ShowAbout => {
+                about::show_about_dialog(&self.toast_overlay, &self.dirs);
             }
         }
     }
