@@ -8,9 +8,7 @@ pub mod types;
 
 pub use types::{MicrosoftLoginResult, MicrosoftRefreshResult};
 
-/// Client ID obtained from environment variables, used for Microsoft login
-/// It is unavailable if the Microsoft login method is not available.
-pub const MICROSOFT_CLIENT_ID: Option<&'static str> = option_env!("CLIENT_ID");
+const CLIENT_ID: Option<&'static str> = option_env!("CLIENT_ID");
 
 use crate::{
     Account, AuthError, Result,
@@ -23,6 +21,22 @@ use crate::{
         types::*,
     },
 };
+
+/// Client ID obtained from environment variables, used for Microsoft login
+/// It is unavailable if the Microsoft login method is not available.
+pub fn microsoft_client_id() -> Option<String> {
+    std::env::var("CLIENT_ID")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|k| !k.is_empty())
+        .or_else(|| {
+            CLIENT_ID
+                .map(str::trim)
+                .filter(|k| !k.is_empty())
+                .map(str::to_string)
+        })
+}
+
 pub struct MicrosoftAuth;
 
 impl MicrosoftAuth {
