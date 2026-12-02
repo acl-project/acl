@@ -194,9 +194,7 @@ impl LocalizeError for acl_auth::AuthError {
                 "auth-error-refresh-token-expired",
                 "Microsoft refresh token is expired"
             ),
-            Self::Keyring(arg0) => {
-                crate::t!("auth-error-keyring", "Keyring error: {arg0}", arg0 = arg0)
-            }
+            Self::Keyring(arg0) => crate::t!("auth-error-keyring", "{arg0}", arg0 = arg0),
             Self::CredentialNotFound => crate::t!(
                 "auth-error-credential-not-found",
                 "Failed to find credential"
@@ -341,6 +339,7 @@ impl LocalizeError for acl_minecraft::MinecraftError {
                 "CurseForge project ID {id} is invalid",
                 id = id
             ),
+            Self::Keyring(arg0) => crate::t!("minecraft-error-keyring", "{arg0}", arg0 = arg0),
         }
     }
 }

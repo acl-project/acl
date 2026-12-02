@@ -3,6 +3,7 @@
 
 use std::{path::Path, time::Duration};
 
+use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -16,8 +17,79 @@ pub const MINECRAFT_GAME_ID: u32 = 432;
 pub const DEFAULT_SEARCH_TTL: Duration = Duration::from_secs(900);
 pub const CURSEFORGE_API_KEY: Option<&'static str> = option_env!("CURSEFORGE_API_KEY");
 
-/// Retrieves the value directly from the environment variable if set.
+const CF_KEYRING_LABEL: &str = "Adwaita Craft Launcher (CurseForge API Key)";
+const CF_KEYRING_ATTR_KEY: &str = "kind";
+const CF_KEYRING_ATTR_VAL: &str = "curseforge-api-key";
+
+#[derive(Debug, Default)]
+enum CustomKeyCache {
+    #[default]
+    Unloaded,
+    Loaded(Option<String>),
+}
+
+static CUSTOM_API_KEY: RwLock<CustomKeyCache> = RwLock::new(CustomKeyCache::Unloaded);
+
+fn set_cached_key(key: Option<String>) {
+    let cleaned = key.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    *CUSTOM_API_KEY.write() = CustomKeyCache::Loaded(cleaned);
+}
+
+pub fn custom_api_key() -> Option<String> {
+    match &*CUSTOM_API_KEY.read() {
+        CustomKeyCache::Loaded(key) => key.clone(),
+        CustomKeyCache::Unloaded => None,
+    }
+}
+
+/// Loads the custom API key from the keyring once and caches the result.
+/// Subsequent calls return the cached value directly without querying `oo7`.
+pub async fn load_custom_api_key() -> Result<Option<String>> {
+    if let CustomKeyCache::Loaded(key) = &*CUSTOM_API_KEY.read() {
+        return Ok(key.clone());
+    }
+
+    let key = acl_common::keyring::get_secret(CF_KEYRING_ATTR_KEY, CF_KEYRING_ATTR_VAL)
+        .await?
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+
+    set_cached_key(key.clone());
+    Ok(key)
+}
+
+pub async fn save_api_key(raw: &str) -> Result<()> {
+    let trimmed = raw.trim();
+
+    if trimmed.is_empty() {
+        delete_api_key().await?;
+        return Ok(());
+    }
+
+    acl_common::keyring::set_secret(
+        CF_KEYRING_LABEL,
+        CF_KEYRING_ATTR_KEY,
+        CF_KEYRING_ATTR_VAL,
+        trimmed,
+    )
+    .await?;
+    set_cached_key(Some(trimmed.to_string()));
+    Ok(())
+}
+
+pub async fn delete_api_key() -> Result<()> {
+    acl_common::keyring::delete_secret(CF_KEYRING_ATTR_KEY, CF_KEYRING_ATTR_VAL).await?;
+    set_cached_key(None);
+    Ok(())
+}
+
+/// Uses the user-configured key first, falling back to the environment variable, and then the default key.
 pub fn api_key() -> Option<String> {
+    if let Some(custom) = custom_api_key() {
+        return Some(custom);
+    }
+
     std::env::var("CURSEFORGE_API_KEY")
         .ok()
         .map(|s| s.trim().to_string())

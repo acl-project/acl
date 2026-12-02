@@ -5,6 +5,7 @@ pub mod arch;
 pub mod download;
 pub mod fs;
 pub mod hash;
+pub mod keyring;
 pub mod language;
 pub mod maven;
 pub mod platform;
