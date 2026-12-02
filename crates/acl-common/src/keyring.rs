@@ -46,3 +46,21 @@ pub async fn delete_secret(attr_key: &str, attr_val: &str) -> Result<(), Keyring
     keyring.delete(&attrs).await?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_service_name_constant() {
+        assert_eq!(SERVICE_NAME, "adwaita-craft-launcher");
+    }
+
+    #[test]
+    fn test_keyring_error_from_oo7_and_display() {
+        let oo7_err = oo7::Error::from(oo7::dbus::Error::NotFound("item".to_string()));
+        let expected = oo7_err.to_string();
+        let err = KeyringError::from(oo7_err);
+        assert_eq!(err.to_string(), expected);
+    }
+}

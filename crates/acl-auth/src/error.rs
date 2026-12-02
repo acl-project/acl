@@ -151,4 +151,12 @@ mod tests {
         let expected_uuid_msg = format!("Uuid error: {uuid_err}");
         assert_eq!(AuthError::Uuid(uuid_err).to_string(), expected_uuid_msg);
     }
+
+    #[test]
+    fn test_auth_error_credential_not_found_display() {
+        assert_eq!(
+            AuthError::CredentialNotFound.to_string(),
+            "Failed to find credential"
+        );
+    }
 }

@@ -880,6 +880,80 @@ pub(crate) mod tests {
         }
     }
 
+    struct CustomKeyCacheGuard {
+        original: CustomKeyCache,
+    }
+
+    impl CustomKeyCacheGuard {
+        fn new() -> Self {
+            let original = match &*CUSTOM_API_KEY.read() {
+                CustomKeyCache::Unloaded => CustomKeyCache::Unloaded,
+                CustomKeyCache::Loaded(val) => CustomKeyCache::Loaded(val.clone()),
+            };
+            Self { original }
+        }
+    }
+
+    impl Drop for CustomKeyCacheGuard {
+        fn drop(&mut self) {
+            let restored = match &self.original {
+                CustomKeyCache::Unloaded => CustomKeyCache::Unloaded,
+                CustomKeyCache::Loaded(val) => CustomKeyCache::Loaded(val.clone()),
+            };
+            *CUSTOM_API_KEY.write() = restored;
+        }
+    }
+
+    #[tokio::test]
+    async fn test_custom_api_key_cache_and_priority() {
+        let _lock = ENV_LOCK.lock().await;
+        let _cache_guard = CustomKeyCacheGuard::new();
+
+        *CUSTOM_API_KEY.write() = CustomKeyCache::Unloaded;
+        assert_eq!(custom_api_key(), None);
+
+        set_cached_key(Some("  \t\n ".to_string()));
+        assert_eq!(custom_api_key(), None);
+        assert_eq!(
+            load_custom_api_key()
+                .await
+                .expect("cached None should return without keyring access"),
+            None
+        );
+
+        set_cached_key(Some("  custom-cf-key \n".to_string()));
+        assert_eq!(custom_api_key().as_deref(), Some("custom-cf-key"));
+        assert_eq!(
+            load_custom_api_key()
+                .await
+                .expect("cached Some should return without keyring access")
+                .as_deref(),
+            Some("custom-cf-key")
+        );
+
+        {
+            let _env_guard = EnvGuard::set("CURSEFORGE_API_KEY", "env-cf-key");
+            assert_eq!(api_key().as_deref(), Some("custom-cf-key"));
+            assert_eq!(
+                require_api_key().expect("custom key should satisfy require_api_key"),
+                "custom-cf-key"
+            );
+
+            set_cached_key(None);
+            assert_eq!(custom_api_key(), None);
+            assert_eq!(api_key().as_deref(), Some("env-cf-key"));
+        }
+
+        let compile_time_fallback = CURSEFORGE_API_KEY
+            .map(str::trim)
+            .filter(|k| !k.is_empty())
+            .map(str::to_string);
+        {
+            let _env_guard = EnvGuard::remove("CURSEFORGE_API_KEY");
+            assert_eq!(api_key(), compile_time_fallback);
+        }
+    }
+
     #[test]
     fn test_mod_loader_type() {
         assert_eq!(mod_loader_type("forge"), Some(1));
