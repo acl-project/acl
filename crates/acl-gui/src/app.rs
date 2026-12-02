@@ -700,7 +700,11 @@ impl SimpleComponent for AppModel {
                 self.current_page = page;
             }
             AppMsg::ShowToast(msg) => {
-                let toast = adw::Toast::builder().title(msg).timeout(3).build();
+                let toast = adw::Toast::builder()
+                    .title(msg)
+                    .use_markup(false)
+                    .timeout(3)
+                    .build();
                 self.toast_overlay.add_toast(toast);
             }
             AppMsg::Quit => {
