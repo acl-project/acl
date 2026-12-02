@@ -59,7 +59,7 @@ Download the latest packages from the [GitHub Releases](https://github.com/acl-p
 > **Note**  
 > ACL uses newer GTK 4 (`>= 4.22`) and libadwaita (`>= 1.9`) APIs. If you are on an older LTS Linux distribution, please use **Flatpak** or **AppImage**.
 
-### Flatpak (Recommended)
+### Flatpak
 
 Works on virtually any Linux distribution with Flatpak installed:
 

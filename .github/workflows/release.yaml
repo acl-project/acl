@@ -95,6 +95,12 @@ jobs:
     permissions:
       contents: write
     steps:
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Download all package artifacts
         uses: actions/download-artifact@v4
         with:
@@ -110,12 +116,21 @@ jobs:
           ls -lh
           cat SHA256SUMS.txt
 
+      - name: Generate changelog
+        id: git-cliff
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: --latest --strip header
+        env:
+          OUTPUT: RELEASE_NOTES.md
+
       - name: Create GitHub Release
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: release-assets/*
-          generate_release_notes: true
+          body_path: RELEASE_NOTES.md
           draft: false
           prerelease: ${{ needs.get-version.outputs.prerelease == 'true' }}
 

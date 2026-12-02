@@ -60,7 +60,7 @@
 > **注意**  
 > ACL 使用了较新的 GTK 4（`>= 4.22`）和 libadwaita（`>= 1.9`）API。如果你使用的是较旧的 LTS 发行版，请优先选择 **Flatpak** 或 **AppImage**。
 
-### Flatpak（推荐）
+### Flatpak
 
 适用于绝大多数已安装 Flatpak 的 Linux 发行版：
 
