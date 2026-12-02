@@ -82,6 +82,18 @@ impl AssetIndex {
         .await
     }
 
+    pub fn load_local(index_id: &str, assets_dir: &Path) -> Result<Self> {
+        let path = assets_dir
+            .join("indexes")
+            .join(format!("{}.json", index_id));
+
+        let bytes = fs::read(&path).map_err(|source| MinecraftError::Io { path, source })?;
+
+        let assets = serde_json::from_slice::<Self>(&bytes)?;
+
+        Ok(assets)
+    }
+
     /// Reconstruct virtual or resource-mapped assets for legacy Minecraft versions using links.
     pub fn reconstruct_legacy_assets(
         &self,

@@ -440,8 +440,10 @@ pub fn select_java(
         global_config.default_java.as_ref()
     };
 
+    let skip_java_check = instance.config.skip_java_compatibility_check;
+
     if let Some(java) = preferred_java
-        && java.info.major_version >= required_major
+        && (skip_java_check || java.info.major_version >= required_major)
     {
         info!(
             "Selected preferred Java runtime {} at {}",
@@ -487,6 +489,10 @@ pub fn select_java(
             compatible.path.display()
         );
 
+        if skip_java_check {
+            return Ok(JavaSelection::Matched(compatible.clone()));
+        }
+
         return Ok(JavaSelection::Fallback {
             required_major,
             java: compatible.clone(),
@@ -504,6 +510,15 @@ pub fn select_java(
         .iter()
         .max_by_key(|j| j.info.major_version)
         .ok_or(CoreError::JavaNotFound)?;
+
+    if skip_java_check {
+        warn!(
+            "Skipping Java compatibility check; using Java {} at {}",
+            best_incompatible.info.major_version,
+            best_incompatible.path.display()
+        );
+        return Ok(JavaSelection::Matched(best_incompatible.clone()));
+    }
 
     Err(CoreError::JavaVersionMismatch {
         required_major,

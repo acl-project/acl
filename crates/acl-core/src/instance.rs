@@ -105,6 +105,12 @@ pub struct InstanceConfig {
     pub auto_memory: Option<bool>,
     #[serde(default)]
     pub version_type: Option<VersionType>,
+    /// Skip game file/asset integrity checks before launching
+    #[serde(default)]
+    pub skip_integrity_check: bool,
+    /// Skip Java version compatibility checks when selecting a runtime
+    #[serde(default)]
+    pub skip_java_compatibility_check: bool,
 }
 
 impl InstanceConfig {
@@ -595,6 +601,10 @@ impl Instance {
     /// By default, only check whether files exist and whether their sizes match.
     /// If the game crashes, perform a full SHA1 check.
     pub fn check_integrity(&self, tasks: Vec<DownloadTask>) -> Vec<DownloadTask> {
+        if self.config.skip_integrity_check {
+            return Vec::new();
+        }
+
         let abnormal_mark = self.game_dir().join(ABNORMAL_MARK);
         if abnormal_mark.exists() {
             return tasks;
