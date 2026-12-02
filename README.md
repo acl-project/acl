@@ -91,14 +91,22 @@ Requires Ubuntu 26.04+ or Debian Testing/Sid (GTK `>= 4.22`, libadwaita `>= 1.9`
 sudo apt install ./adwaita-craft-launcher_*.deb
 ```
 
-### Fedora (`.rpm`)
+### Fedora (Copr / `.rpm`)
 
-Requires Fedora 44+ (GTK `>= 4.22`, libadwaita `>= 1.9`):
+Requires Fedora 44+ (GTK `>= 4.22`, libadwaita `>= 1.9`).
+
+Install via [Fedora Copr](https://copr.fedorainfracloud.org/coprs/zhenyan121/adwaita-craft-launcher/) (recommended):
+
+```bash
+sudo dnf copr enable zhenyan121/adwaita-craft-launcher
+sudo dnf install adwaita-craft-launcher
+```
+
+Or install the `.rpm` package manually from GitHub Releases:
 
 ```bash
 sudo dnf install ./adwaita-craft-launcher-*.rpm
 ```
-
 
 ## Building from Source
 

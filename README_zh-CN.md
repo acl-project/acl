@@ -92,9 +92,18 @@ sudo pacman -U adwaita-craft-launcher-*.pkg.tar.zst
 sudo apt install ./adwaita-craft-launcher_*.deb
 ```
 
-### Fedora（`.rpm`）
+### Fedora（Copr / `.rpm`）
 
-需要 Fedora 44+（GTK `>= 4.22`，libadwaita `>= 1.9`）：
+需要 Fedora 44+（GTK `>= 4.22`，libadwaita `>= 1.9`）。
+
+通过 [Fedora Copr](https://copr.fedorainfracloud.org/coprs/zhenyan121/adwaita-craft-launcher/) 安装（推荐）：
+
+```bash
+sudo dnf copr enable zhenyan121/adwaita-craft-launcher
+sudo dnf install adwaita-craft-launcher
+```
+
+或从 GitHub Releases 手动下载 `.rpm` 安装：
 
 ```bash
 sudo dnf install ./adwaita-craft-launcher-*.rpm
