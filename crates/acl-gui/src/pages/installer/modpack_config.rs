@@ -40,6 +40,7 @@ pub enum ModpackInput {
     OpenVersionSelect,
     ConfirmInstall,
     BackClicked,
+    OpenManualDownload,
     Refresh,
 }
 
@@ -248,6 +249,14 @@ impl ModpackPage {
             ModpackCmdOutput::VersionsLoaded { request_id, result }
         });
     }
+
+    fn manual_download_url(&self) -> Option<String> {
+        let Some(ModpackSource::Online(item)) = &self.source else {
+            return None;
+        };
+        let version = self.selected_version.as_ref()?;
+        super::manual_download_url(item, version)
+    }
 }
 
 #[relm4::component(pub)]
@@ -318,7 +327,34 @@ impl Component for ModpackPage {
                         set_activatable: !model.is_loading && !model.all_versions.is_empty(),
                         connect_activated => ModpackInput::OpenVersionSelect,
                         add_suffix = &gtk::Image::from_icon_name("go-next-symbolic"),
-                    }
+                    },
+
+                    adw::ActionRow {
+                        #[watch]
+                        set_visible: !model.is_loading &&
+                        model.manual_download_url().is_some(),
+                        #[watch]
+                        set_title: &t!(
+                            "installer-asset-manual-download-title",
+                            "Manual download required"
+                        ),
+                        #[watch]
+                        set_subtitle: &t!(
+                            "installer-asset-manual-download-subtitle",
+                            "The author disabled third-party downloads for this file. Download it from CurseForge in your browser."
+                        ),
+                        add_prefix = &gtk::Image {
+                            set_icon_name: Some("dialog-warning-symbolic"),
+                            add_css_class: "warning",
+                        },
+                        add_suffix = &gtk::Button {
+                            set_valign: gtk::Align::Center,
+                            #[watch]
+                            set_label: &t!("installer-asset-open-curseforge", "Open"),
+                            connect_clicked => ModpackInput::OpenManualDownload,
+                        },
+                    },
+
 
                 },
 
@@ -464,6 +500,21 @@ impl Component for ModpackPage {
             }
             ModpackInput::BackClicked => {
                 let _ = sender.output(ModpackOutput::Back);
+            }
+            ModpackInput::OpenManualDownload => {
+                if let Some(url) = self.manual_download_url()
+                    && let Err(err) = gtk::gio::AppInfo::launch_default_for_uri(
+                        &url,
+                        gtk::gio::AppLaunchContext::NONE,
+                    )
+                {
+                    error!("Failed to open CurseForge download page: {err}");
+                    let _ = sender.output(ModpackOutput::ShowToast(t!(
+                        "installer-asset-error-open-browser",
+                        "Failed to open browser: {err}",
+                        err = err
+                    )));
+                }
             }
             ModpackInput::Refresh => {}
         }
