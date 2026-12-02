@@ -14,4 +14,5 @@ pub mod string;
 pub mod version;
 
 pub use download::DownloadError;
+pub use keyring::KeyringError;
 pub use language::Language;

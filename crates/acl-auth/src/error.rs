@@ -63,7 +63,7 @@ pub enum AuthError {
     #[error("Microsoft refresh token is expired")]
     RefreshTokenExpired,
 
-    #[error("{0}")]
+    #[error("Keyring error: {0}")]
     Keyring(#[from] acl_common::keyring::KeyringError),
 
     #[error("Failed to find credential")]

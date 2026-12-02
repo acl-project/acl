@@ -8,7 +8,7 @@ pub const SERVICE_NAME: &str = "adwaita-craft-launcher";
 
 #[derive(Debug, Error)]
 pub enum KeyringError {
-    #[error("Keyring error: {0}")]
+    #[error("{0}")]
     Keyring(#[from] oo7::Error),
 }
 

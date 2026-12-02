@@ -26,8 +26,8 @@ fn decode_xor_hex(hex: &str) -> Option<String> {
         .enumerate()
         .map(|(i, pair)| {
             let pair_str = std::str::from_utf8(pair).ok()?;
-            let bytes = u8::from_str_radix(pair_str, 16).ok()?;
-            Some(bytes ^ XOR_MASK[i % XOR_MASK.len()])
+            let byte = u8::from_str_radix(pair_str, 16).ok()?;
+            Some(byte ^ XOR_MASK[i % XOR_MASK.len()])
         })
         .collect();
 

@@ -97,7 +97,7 @@ pub enum MinecraftError {
     #[error("CurseForge project ID {id} is invalid")]
     CurseForgeInvalidId { id: String },
 
-    #[error("{0}")]
+    #[error("Keyring error: {0}")]
     Keyring(#[from] acl_common::keyring::KeyringError),
 }
 

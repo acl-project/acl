@@ -101,7 +101,7 @@ auth-error-invalid-username-length = 用户名长度必须在 3 到 16 个字符
 auth-error-io = 路径 '{ $path }' 处发生 I/O 错误：{ $source }
 # Source: Failed to parse JSON: { $arg0 }
 auth-error-json = 解析 JSON 失败：{ $arg0 }
-# Source: { $arg0 }
+# Source: Keyring error: { $arg0 }
 auth-error-keyring = 密钥环错误：{ $arg0 }
 # Source: OAuth callback returned error '{ $error }': { $description }
 auth-error-o-auth-callback-error = OAuth 回调返回错误 '{ $error }'：{ $description }
@@ -627,8 +627,8 @@ minecraft-error-invalid-maven-coordinate = 无效的 Maven 坐标：'{ $coordina
 minecraft-error-io = 路径 '{ $path }' 处发生 I/O 错误：{ $source }
 # Source: Failed to parse JSON: { $arg0 }
 minecraft-error-json = 解析 JSON 失败：{ $arg0 }
-# Source: { $arg0 }
-minecraft-error-keyring = { $arg0 }
+# Source: Keyring error: { $arg0 }
+minecraft-error-keyring = 密钥环错误：{ $arg0 }
 # Source: Main-Class attribute not found in manifest of jar '{ $jar_path }'
 minecraft-error-missing-main-class = 在 jar '{ $jar_path }' 的清单中未找到 Main-Class 属性
 # Source: Modpack dependency '{ $dependency }' has an empty version
