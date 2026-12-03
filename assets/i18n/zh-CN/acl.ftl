@@ -235,6 +235,12 @@ download-java-subtitle-21 = Minecraft 1.20.5 – 1.21.x
 download-java-subtitle-25 = Minecraft 26.1+
 # Source: Minecraft 1.16.5 and earlier
 download-java-subtitle-8 = Minecraft 1.16.5 及更早版本
+# Source: Import Modpack
+download-modpack-import-dialog-title = 导入整合包
+# Source: Modpack Files (*.mrpack, *.zip)
+download-modpack-import-filter = 整合包文件 (*.mrpack, *.zip)
+# Source: Import local modpack (.mrpack, .zip)
+download-modpack-import-tooltip = 导入本地整合包（.mrpack、.zip）
 # Source: Game
 download-navigation-page-game = 游戏
 # Source: Java

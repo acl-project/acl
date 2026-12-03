@@ -119,6 +119,7 @@ pub enum DownloadInput {
     },
     OpenJava,
     Activate,
+    ImportModpack,
 }
 
 #[derive(Debug)]
@@ -131,6 +132,7 @@ pub enum DownloadOutput {
         version: ManagedJavaVersion,
         provider: JavaProvider,
     },
+    ImportModpack(PathBuf),
 }
 
 #[relm4::component(pub)]
@@ -158,6 +160,19 @@ impl SimpleComponent for DownloadPage {
                             connect_clicked[sender] => move |_|{
                                 let _ = sender.output(DownloadOutput::Back);
                             }
+                        },
+
+                        pack_end = &gtk::Button {
+                            #[watch]
+                            set_visible: model.current_page == NavPage::Modpack,
+                            #[watch]
+                            set_tooltip_text: Some(&t!(
+                                "download-modpack-import-tooltip",
+                                "Import local modpack (.mrpack, .zip)"
+                            )),
+                            connect_clicked => DownloadInput::ImportModpack,
+
+                            set_icon_name: "document-open-symbolic",
                         },
 
                     },
@@ -324,6 +339,36 @@ impl SimpleComponent for DownloadPage {
             DownloadInput::OpenJava => {
                 self.current_page = NavPage::Java;
                 self.activate_current_page();
+            }
+            DownloadInput::ImportModpack => {
+                let filter = gtk::FileFilter::new();
+                filter.set_name(Some(&t!(
+                    "download-modpack-import-filter",
+                    "Modpack Files (*.mrpack, *.zip)"
+                )));
+                filter.add_suffix("mrpack");
+                filter.add_suffix("zip");
+
+                let filters = gtk::gio::ListStore::new::<gtk::FileFilter>();
+                filters.append(&filter);
+
+                let dialog = gtk::FileDialog::builder()
+                    .title(t!("download-modpack-import-dialog-title", "Import Modpack"))
+                    .filters(&filters)
+                    .default_filter(&filter)
+                    .build();
+
+                let window = relm4::main_application().active_window();
+                let sender = sender.clone();
+
+                dialog.open(window.as_ref(), gtk::gio::Cancellable::NONE, move |res| {
+                    let Ok(file) = res else {
+                        return;
+                    };
+                    if let Some(path) = file.path() {
+                        let _ = sender.output(DownloadOutput::ImportModpack(path));
+                    }
+                });
             }
         }
     }
