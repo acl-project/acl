@@ -504,7 +504,8 @@ pub fn select_java(
         required_major
     );
 
-    // No suitable Java found; find the highest version to return an error.
+    // No suitable Java found; find the highest version.
+    // If skip_java_check is enabled, use this version directly.
     let best_incompatible = global_config
         .java_list
         .iter()

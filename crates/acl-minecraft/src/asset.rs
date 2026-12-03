@@ -82,6 +82,7 @@ impl AssetIndex {
         .await
     }
 
+    /// Load from local only, without network access or SHA1 verification.
     pub fn load_local(index_id: &str, assets_dir: &Path) -> Result<Self> {
         let path = assets_dir
             .join("indexes")

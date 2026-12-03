@@ -448,14 +448,16 @@ impl Instance {
     pub fn prepare_runtime(
         &self,
         metadata: &VersionMetadata,
-        asset_index: &AssetIndex,
+        asset_index: Option<&AssetIndex>,
         dirs: &LauncherDirs,
     ) -> Result<()> {
-        asset_index.reconstruct_legacy_assets(
-            &metadata.asset_index.id,
-            &dirs.assets_dir(),
-            self.game_dir(),
-        )?;
+        if let Some(asset_index) = asset_index {
+            asset_index.reconstruct_legacy_assets(
+                &metadata.asset_index.id,
+                &dirs.assets_dir(),
+                self.game_dir(),
+            )?;
+        }
 
         if self.natives_dir().exists() {
             // Delete the previous natives folder to prevent dynamic library conflicts that could cause the game to crash.
@@ -1497,7 +1499,7 @@ version_type = "invalid"
         assert!(instance.game_dir().join(".abnormal").exists());
 
         instance
-            .prepare_runtime(&metadata, &asset_index, &dirs)
+            .prepare_runtime(&metadata, Some(&asset_index), &dirs)
             .expect("prepare_runtime should succeed");
 
         let mapped_resource = instance.game_dir().join("resources/sounds/click.ogg");

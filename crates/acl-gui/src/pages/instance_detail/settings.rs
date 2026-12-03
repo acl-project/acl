@@ -41,7 +41,7 @@ pub enum InstanceSettingsInput {
     SetFullscreen(bool),
     SetAutoGameLanguage(bool),
     SetAutoMemory(bool),
-    SetSkipJavaCheck(bool),
+    SetSkipJavaCompatCheck(bool),
     SetSkipIntegrityCheck(bool),
     Refresh,
 }
@@ -578,7 +578,7 @@ impl SimpleComponent for InstanceSettings {
                     set_active: model.get_instance_setting(|i| i.skip_java_compatibility_check),
 
                     connect_active_notify[sender] => move |row| {
-                        sender.input(InstanceSettingsInput::SetSkipJavaCheck(row.is_active()));
+                        sender.input(InstanceSettingsInput::SetSkipJavaCompatCheck(row.is_active()));
                     },
 
                 },
@@ -799,7 +799,7 @@ impl SimpleComponent for InstanceSettings {
             InstanceSettingsInput::SetSkipIntegrityCheck(val) => {
                 self.set_instance_setting(val, |ins| &mut ins.skip_integrity_check, &sender);
             }
-            InstanceSettingsInput::SetSkipJavaCheck(val) => {
+            InstanceSettingsInput::SetSkipJavaCompatCheck(val) => {
                 self.set_instance_setting(
                     val,
                     |ins| &mut ins.skip_java_compatibility_check,

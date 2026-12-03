@@ -338,7 +338,7 @@ impl HomePage {
 
         // Load version metadata, updating the local copy if Mojang's version has changed
         // Falls back to local cache when offline
-        // Skip refresh metadata if `skip_integrity_check` is enabled.
+        // Skip refreshing metadata if `skip_integrity_check` is enabled.
         let _ = out.send(HomeCmdOutput::StageChanged(LaunchStage::LoadingMetadata));
         let metadata = if instance.config.skip_integrity_check {
             instance.load_metadata().map_err(|e| {
@@ -482,13 +482,9 @@ impl HomePage {
         };
 
         tokio::task::spawn_blocking(move || -> acl_core::Result<()> {
-            let Some(asset_index) = asset_index else {
-                return Ok(());
-            };
-
-            inst_clone.prepare_runtime(&metadata_clone, &asset_index, &dirs_clone)?;
-            if auto_lang {
-                inst_clone.ensure_language(language, &asset_index);
+            inst_clone.prepare_runtime(&metadata_clone, asset_index.as_ref(), &dirs_clone)?;
+            if auto_lang && let Some(asset_index) = asset_index.as_ref() {
+                inst_clone.ensure_language(language, asset_index);
             }
             Ok(())
         })
