@@ -79,6 +79,15 @@ pub enum CoreError {
 
     #[error("Failed to extract Java archive: {reason}")]
     JavaExtractFailed { reason: String },
+
+    #[error("Invalid filename: {name}")]
+    InvalidFileName { name: String },
+
+    #[error("Mod already exists in {path}")]
+    ModAlreadyExists { path: PathBuf },
+
+    #[error("Failed to find mod {name}")]
+    ModNotFound { name: String },
 }
 
 pub type Result<T> = std::result::Result<T, CoreError>;

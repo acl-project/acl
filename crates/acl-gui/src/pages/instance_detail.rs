@@ -17,6 +17,7 @@ use crate::pages::instance_detail::settings::{
 };
 use crate::t;
 
+pub mod mods;
 pub mod settings;
 
 #[derive(Debug, Clone, Copy)]

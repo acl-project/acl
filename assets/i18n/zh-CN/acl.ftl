@@ -127,6 +127,10 @@ core-error-config-serialize = 序列化配置失败：{ $arg0 }
 core-error-instance-already-exists = 实例 '{ $id }' 已存在
 # Source: Instance '{ $id }' not found
 core-error-instance-not-found = 未找到实例 '{ $id }'
+
+# Source: Invalid filename: { $name }
+# core-error-invalid-file-name = Invalid filename: { $name }
+
 # Source: Invalid instance id '{ $id }': { $reason }
 core-error-invalid-instance-id = 无效的实例 ID '{ $id }'：{ $reason }
 # Source: Invalid memory configuration: min { $min_mb } MB cannot exceed max { $max_mb } MB
@@ -151,6 +155,14 @@ core-error-join-paths = 拼接 classpath 条目失败：{ $arg0 }
 core-error-json = 解析 JSON 失败：{ $arg0 }
 # Source: Minecraft error: { $arg0 }
 core-error-minecraft = Minecraft 错误：{ $arg0 }
+
+# Source: Mod already exists in { $path }
+# core-error-mod-already-exists = Mod already exists in { $path }
+
+
+# Source: Failed to find mod { $name }
+# core-error-mod-not-found = Failed to find mod { $name }
+
 # Source: Failed to spawn game process with Java '{ $java_path }': { $source }
 core-error-process-spawn = 使用 Java '{ $java_path }' 启动游戏进程失败：{ $source }
 # Source: Failed to determine standard application directories
