@@ -1516,6 +1516,69 @@ version_type = "invalid"
     }
 
     #[test]
+    fn test_instance_prepare_runtime_without_asset_index() {
+        use acl_minecraft::{Library, LibraryArtifact, LibraryDownloads};
+
+        let temp = TempDirGuard::create_in_temp("instance_prepare_runtime_no_assets")
+            .expect("failed to create temp test dir");
+        let dirs = LauncherDirs::with_paths(
+            temp.path().join("config"),
+            temp.path().join("data"),
+            temp.path().join("cache"),
+        );
+
+        let instance = save_test_instance(
+            "runtime_no_assets",
+            "Runtime No Assets",
+            "1.21.1",
+            &dirs.versions_dir(),
+        );
+
+        let rel_native_jar = "org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-linux.jar";
+        let native_jar_path = dirs.libraries_dir().join(rel_native_jar);
+        fs::create_dir_all(native_jar_path.parent().expect("parent should exist"))
+            .expect("failed to create native jar parent dir");
+        let zip_bytes = build_stored_zip("liblwjgl.so", b"", 0);
+        fs::write(&native_jar_path, zip_bytes).expect("failed to write native jar");
+
+        let mut metadata = sample_version_metadata();
+        metadata.libraries = vec![Library {
+            name: "org.lwjgl:lwjgl:3.3.3:natives-linux".to_string(),
+            downloads: Some(LibraryDownloads {
+                artifact: Some(LibraryArtifact {
+                    path: Some(rel_native_jar.to_string()),
+                    sha1: "0000000000000000000000000000000000000000".to_string(),
+                    size: 100,
+                    url: "https://example.com/native.jar".to_string(),
+                }),
+                classifiers: None,
+            }),
+            natives: None,
+            rules: None,
+            extract: None,
+            url: None,
+            sha1: None,
+            size: None,
+        }];
+
+        fs::create_dir_all(instance.natives_dir()).expect("failed to create natives dir");
+        let stale_lib = instance.natives_dir().join("stale_lib.so");
+        fs::write(&stale_lib, b"stale").expect("failed to write stale native");
+        instance.mark_game_abnormal();
+        assert!(instance.game_dir().join(".abnormal").exists());
+
+        instance
+            .prepare_runtime(&metadata, None, &dirs)
+            .expect("prepare_runtime without asset_index should succeed");
+
+        assert!(!instance.game_dir().join("resources").exists());
+        assert!(!dirs.assets_dir().join("virtual").exists());
+        assert!(instance.natives_dir().join("liblwjgl.so").exists());
+        assert!(!stale_lib.exists());
+        assert!(!instance.game_dir().join(".abnormal").exists());
+    }
+
+    #[test]
     fn test_instance_load_metadata() {
         let temp = TempDirGuard::create_in_temp("instance_load_metadata")
             .expect("failed to create temp test dir");
@@ -1687,6 +1750,82 @@ version_type = "invalid"
         assert!(filtered_zero.iter().any(|t| t.name == "zero_empty.jar"));
         assert!(filtered_zero.iter().any(|t| t.name == "zero_missing.jar"));
         assert!(!filtered_zero.iter().any(|t| t.name == "zero_non_empty.jar"));
+    }
+
+    #[test]
+    fn test_instance_config_skip_options_serde_default_and_roundtrip() {
+        let legacy_toml = r#"
+id = "legacy-inst"
+name = "Legacy Instance"
+game_version = "1.20.4"
+"#;
+        let parsed: InstanceConfig =
+            toml::from_str(legacy_toml).expect("legacy config without skip options should parse");
+        assert!(!parsed.skip_integrity_check);
+        assert!(!parsed.skip_java_compatibility_check);
+
+        let temp = TempDirGuard::create_in_temp("instance_skip_options_roundtrip")
+            .expect("failed to create temp test dir");
+        let config_path = temp.path().join("aclcfg.toml");
+
+        let mut cfg = InstanceConfig::new("skip-inst", "Skip Options", "1.21.1")
+            .expect("valid instance config");
+        cfg.skip_integrity_check = true;
+        cfg.skip_java_compatibility_check = true;
+
+        cfg.save(&config_path).expect("failed to save config");
+        let loaded = InstanceConfig::load(&config_path).expect("failed to reload config");
+        assert!(loaded.skip_integrity_check);
+        assert!(loaded.skip_java_compatibility_check);
+    }
+
+    #[test]
+    fn test_instance_check_integrity_skipped() {
+        let temp = TempDirGuard::create_in_temp("instance_integrity_skipped")
+            .expect("failed to create temp test dir");
+        let dirs = LauncherDirs::with_paths(
+            temp.path().join("config"),
+            temp.path().join("data"),
+            temp.path().join("cache"),
+        );
+
+        let mut instance = save_test_instance(
+            "test_integrity_skip",
+            "Skip Integrity Test",
+            "1.21.1",
+            &dirs.versions_dir(),
+        );
+        instance.config.skip_integrity_check = true;
+
+        let files_dir = temp.path().join("files");
+        fs::create_dir_all(&files_dir).expect("failed to create files dir");
+
+        let path_mismatch = files_dir.join("mismatch.jar");
+        fs::write(&path_mismatch, b"abc").expect("failed to write mismatch file");
+        let path_missing = files_dir.join("missing.jar");
+
+        let tasks = vec![
+            DownloadTask {
+                name: "mismatch.jar".to_string(),
+                url: "https://example.com/mismatch.jar".to_string(),
+                destination: path_mismatch,
+                sha1: "dummy".to_string(),
+                size: 100,
+            },
+            DownloadTask {
+                name: "missing.jar".to_string(),
+                url: "https://example.com/missing.jar".to_string(),
+                destination: path_missing,
+                sha1: "dummy".to_string(),
+                size: 10,
+            },
+        ];
+
+        assert!(instance.check_integrity(tasks.clone()).is_empty());
+
+        // Even when marked abnormal, skip_integrity_check bypasses all download tasks.
+        instance.mark_game_abnormal();
+        assert!(instance.check_integrity(tasks).is_empty());
     }
 
     #[test]
