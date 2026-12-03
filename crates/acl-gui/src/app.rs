@@ -802,8 +802,8 @@ impl SimpleComponent for AppModel {
 
                 if !is_modpack {
                     sender.input(AppMsg::ShowToast(t!(
-                        "app-drop-unsupported-modpack",
-                        "Unsupported file format. Please drop a .mrpack or .zip file."
+                        "app-import-unsupported-modpack",
+                        "Unsupported file format. Please select a .mrpack or .zip file."
                     )));
                     return;
                 }

@@ -162,19 +162,6 @@ impl SimpleComponent for DownloadPage {
                             }
                         },
 
-                        pack_end = &gtk::Button {
-                            #[watch]
-                            set_visible: model.current_page == NavPage::Modpack,
-                            #[watch]
-                            set_tooltip_text: Some(&t!(
-                                "download-modpack-import-tooltip",
-                                "Import local modpack (.mrpack, .zip)"
-                            )),
-                            connect_clicked => DownloadInput::ImportModpack,
-
-                            set_icon_name: "document-open-symbolic",
-                        },
-
                     },
                     #[wrap(Some)]
                     set_content = &adw::ViewSwitcherSidebar {
@@ -192,7 +179,24 @@ impl SimpleComponent for DownloadPage {
                 #[wrap(Some)]
                 set_child = &adw::ToolbarView {
 
-                    add_top_bar = &adw::HeaderBar {},
+                    add_top_bar = &adw::HeaderBar {
+                        pack_end = &gtk::Button {
+                            #[watch]
+                            set_visible: model.current_page == NavPage::Modpack,
+                            #[watch]
+                            set_tooltip_text: Some(&t!(
+                                "download-modpack-import-tooltip",
+                                "Import local modpack (.mrpack, .zip)"
+                            )),
+                            connect_clicked => DownloadInput::ImportModpack,
+
+                            adw::ButtonContent {
+                                set_icon_name: "document-open-symbolic",
+                                #[watch]
+                                set_label: &t!("download-modpack-import", "Import"),
+                            },
+                        },
+                    },
 
                     #[wrap(Some)]
                     #[local_ref]
