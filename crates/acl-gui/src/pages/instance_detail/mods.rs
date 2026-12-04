@@ -911,6 +911,18 @@ impl ModsPage {
             self.rebuild_list(sender);
         }
     }
+
+    /// Remove hidden entries to prevent accidental actions on hidden entries.
+    fn prune_hidden_selection(&self) {
+        if self.selected.borrow().is_empty() {
+            return;
+        }
+
+        let visible: HashSet<String> = self.visible_file_names().into_iter().collect();
+        self.selected
+            .borrow_mut()
+            .retain(|name| visible.contains(name));
+    }
 }
 
 #[relm4::component(pub)]
@@ -1149,6 +1161,9 @@ impl Component for ModsPage {
                             set_maximum_size: 720,
                             set_margin_start: 12,
                             set_margin_end: 12,
+
+                            #[watch]
+                            set_sensitive: !model.is_busy(),
                         },
                     } ,
 
@@ -1302,6 +1317,7 @@ impl Component for ModsPage {
                     state.query = query;
                 }
                 self.mod_list.notify_filter_changed(0);
+                self.prune_hidden_selection();
             }
 
             ModsInput::FilterChanged(status) => {
@@ -1309,6 +1325,7 @@ impl Component for ModsPage {
                     state.status = status;
                 }
                 self.mod_list.notify_filter_changed(0);
+                self.prune_hidden_selection();
             }
 
             ModsInput::SelectionModeChanged(active) => {

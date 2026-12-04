@@ -7,6 +7,7 @@ use std::{
 };
 
 use acl_common::fs::is_safe_filename;
+use tracing::warn;
 
 use crate::{CoreError, Result};
 
@@ -101,7 +102,13 @@ pub fn list_mods(path: &Path) -> Result<Vec<ModEntry>> {
             continue;
         };
 
-        let file_name = entry.file_name().to_string_lossy().into_owned();
+        let Ok(file_name) = entry.file_name().into_string() else {
+            warn!(
+                "Skipping mod entry with non-UTF-8 file name: {:?}",
+                entry.path()
+            );
+            continue;
+        };
 
         let Some(parsed) = ModName::parse(&file_name) else {
             continue;
@@ -147,7 +154,7 @@ pub fn set_mod_enabled(mods_dir: &Path, file_name: &str, enabled: bool) -> Resul
 
     let dist = mods_dir.join(file_name);
 
-    if !dist.exists() || dist.is_dir() {
+    if !dist.exists() || !dist.is_file() {
         return Err(CoreError::ModNotFound {
             name: file_name.to_string(),
         });
