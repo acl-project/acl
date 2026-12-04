@@ -165,6 +165,10 @@ core-error-project-dirs-unavailable = 无法确定标准应用目录
 core-error-system-time = 系统时钟错误：{ $arg0 }
 # Source: Unsupported CPU architecture: { $arch }
 core-error-unsupported-architecture = 不支持的 CPU 架构：{ $arch }
+
+# Source: Zip archive error at path '{ $path }': { $source }
+# core-error-zip = Zip archive error at path '{ $path }': { $source }
+
 # Source: Are you sure you want to delete instance "{ $name }"?
 delete-dialog-body = 确定要删除实例“{ $name }”吗？
 # Source: Cancel

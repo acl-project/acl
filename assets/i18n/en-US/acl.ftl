@@ -83,6 +83,7 @@ core-error-process-spawn = Failed to spawn game process with Java '{ $java_path 
 core-error-project-dirs-unavailable = Failed to determine standard application directories
 core-error-system-time = System clock error: { $arg0 }
 core-error-unsupported-architecture = Unsupported CPU architecture: { $arch }
+core-error-zip = Zip archive error at path '{ $path }': { $source }
 delete-dialog-body = Are you sure you want to delete instance "{ $name }"?
 delete-dialog-cancel = Cancel
 delete-dialog-delete = Delete

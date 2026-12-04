@@ -58,6 +58,7 @@ pub struct LaunchCommand {
     pub main_class: String,
     pub game_args: Vec<String>,
     pub env_vars: BTreeMap<String, String>,
+    pub max_memory_mb: u32,
 }
 
 impl std::fmt::Debug for LaunchCommand {
@@ -356,6 +357,7 @@ impl LaunchCommand {
             main_class: metadata.main_class.clone(),
             game_args,
             env_vars,
+            max_memory_mb: max_mem,
         })
     }
 
@@ -1384,6 +1386,7 @@ mod tests {
                 "SECRET_ENV_KEY".to_string(),
                 "super_secret_env_value".to_string(),
             )]),
+            max_memory_mb: 8096,
         };
 
         let debug_str = format!("{cmd:?}");

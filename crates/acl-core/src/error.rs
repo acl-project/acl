@@ -88,6 +88,13 @@ pub enum CoreError {
 
     #[error("Failed to find mod {name}")]
     ModNotFound { name: String },
+
+    #[error("Zip archive error at path '{path}': {source}")]
+    Zip {
+        path: PathBuf,
+        #[source]
+        source: zip::result::ZipError,
+    },
 }
 
 pub type Result<T> = std::result::Result<T, CoreError>;
