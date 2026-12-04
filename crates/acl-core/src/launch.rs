@@ -3,8 +3,9 @@
 
 use std::{
     collections::BTreeMap,
-    fs, io,
-    path::PathBuf,
+    fs::{self},
+    io,
+    path::{Path, PathBuf},
     process::{self, Stdio},
 };
 
@@ -358,6 +359,33 @@ impl LaunchCommand {
         })
     }
 
+    fn open_game_output_stdio(game_dir: &Path) -> (Stdio, Stdio) {
+        let logs_dir = game_dir.join("logs");
+        let output_path = logs_dir.join("game-output.log");
+
+        let result = fs::create_dir_all(&logs_dir).and_then(|()| {
+            let stdout_file = fs::OpenOptions::new()
+                .create(true)
+                .write(true)
+                .truncate(true)
+                .open(&output_path)?;
+            let stderr_file = stdout_file.try_clone()?;
+            Ok((Stdio::from(stdout_file), Stdio::from(stderr_file)))
+        });
+
+        match result {
+            Ok(stdio) => stdio,
+            Err(err) => {
+                warn!(
+                    "Failed to open game output log '{}', falling back to null
+                    stdio: {err}",
+                    output_path.display()
+                );
+                (Stdio::null(), Stdio::null())
+            }
+        }
+    }
+
     pub async fn spawn(&self) -> Result<GameProcess> {
         fs::create_dir_all(&self.game_dir).map_err(|source| CoreError::Io {
             path: self.game_dir.clone(),
@@ -368,9 +396,13 @@ impl LaunchCommand {
             "Spawning Minecraft process using Java: {}",
             self.java_path.display()
         );
+
         debug!("Working directory: {}", self.game_dir.display());
         debug!("JVM arguments: {:?}", self.jvm_args);
         debug!("Main class: {}", self.main_class);
+
+        let (stdout, stderr) = Self::open_game_output_stdio(&self.game_dir);
+
         // don't print sensitive game arguments
         let child = tokio::process::Command::new(&self.java_path)
             .current_dir(&self.game_dir)
@@ -379,8 +411,8 @@ impl LaunchCommand {
             .arg(&self.main_class)
             .args(&self.game_args)
             .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
+            .stdout(stdout)
+            .stderr(stderr)
             .spawn()
             .map_err(|source| CoreError::ProcessSpawn {
                 java_path: self.java_path.clone(),
