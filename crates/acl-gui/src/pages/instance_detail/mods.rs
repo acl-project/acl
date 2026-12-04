@@ -25,7 +25,7 @@ use gtk::{
 
 use libadwaita::prelude::*;
 use relm4::{
-    Component, ComponentParts, ComponentSender, RelmWidgetExt, SharedState, adw,
+    Component, ComponentParts, ComponentSender, SharedState, adw,
     typed_view::list::{RelmListItem, TypedListView},
 };
 use tracing::{error, warn};
@@ -70,12 +70,14 @@ impl RelmListItem for ModRowItem {
             root = gtk::Box {
                 set_orientation: gtk::Orientation::Horizontal,
                 set_spacing: 12,
-                set_margin_all: 8,
+                add_css_class: "mod-row",
 
                 #[name = "check"]
                 gtk::CheckButton {
                     set_valign: gtk::Align::Center,
                     set_visible: false,
+                    set_can_focus: false,
+                    set_can_target: false,
                 },
 
                 gtk::Box {
@@ -129,9 +131,23 @@ impl RelmListItem for ModRowItem {
         )
     }
 
-    fn bind(&mut self, widgets: &mut Self::Widgets, _root: &mut Self::Root) {
+    fn bind(&mut self, widgets: &mut Self::Widgets, root: &mut Self::Root) {
         if !widgets.initialized {
             widgets.initialized = true;
+
+            let click = gtk::GestureClick::new();
+            click.set_button(gtk::gdk::BUTTON_PRIMARY);
+            click.connect_pressed({
+                let selection_toggle = self.selection_toggle.clone();
+                let check = widgets.check.clone();
+                move |gesture, _, _, _| {
+                    if selection_toggle.is_active() {
+                        gesture.set_state(gtk::EventSequenceState::Claimed);
+                        check.set_active(!check.is_active());
+                    }
+                }
+            });
+            root.add_controller(click);
 
             // Toggle checkbox vs switch/delete visibility automatically with selection mode.
             self.selection_toggle
@@ -1203,6 +1219,7 @@ impl Component for ModsPage {
 
         let mut mod_list: TypedListView<ModRowItem, gtk::NoSelection> = TypedListView::new();
         mod_list.view.add_css_class("navigation-sidebar");
+        mod_list.view.add_css_class("mod-list");
 
         mod_list.add_filter({
             let state = Rc::clone(&filter_state);
