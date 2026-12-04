@@ -136,11 +136,16 @@ pub fn show_crash_dialog(parent: &impl IsA<gtk::Widget>, ctx: CrashContext) {
                 if let Err(err) = res {
                     error!("Failed to open crash log: {err}");
                     if let Some(overlay) = toast_weak.upgrade() {
-                        overlay.add_toast(adw::Toast::new(&t!(
-                            "crash-dialog-error-open-log",
-                            "Failed to open log: {err}",
-                            err = err
-                        )));
+                        overlay.add_toast(
+                            adw::Toast::builder()
+                                .title(&t!(
+                                    "crash-dialog-error-open-log",
+                                    "Failed to open log: {err}",
+                                    err = err
+                                ))
+                                .use_markup(false)
+                                .build(),
+                        );
                     }
                 }
             });
@@ -225,7 +230,8 @@ pub fn show_crash_dialog(parent: &impl IsA<gtk::Widget>, ctx: CrashContext) {
                     };
 
                     if let Some(overlay) = toast_weak.upgrade() {
-                        overlay.add_toast(adw::Toast::new(&msg));
+                        overlay
+                            .add_toast(adw::Toast::builder().title(&msg).use_markup(false).build());
                     }
                 });
             });

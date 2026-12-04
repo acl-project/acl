@@ -189,10 +189,8 @@ crash-dialog-heading = 游戏异常退出
 crash-dialog-help-notice = 如果你要向他人求助，请导出并发送日志，而不是发送此窗口的截图。
 # Source: The process may have been killed by the system due to running out of memory.
 crash-dialog-sigkill-hint = 进程可能因内存不足而被系统强制终止。
-
 # Source: Game Crashed
-# crash-dialog-window-title = Game Crashed
-
+crash-dialog-window-title = 游戏异常退出
 # Source: Exit code { $code }
 crash-exit-code = 退出码 { $code }
 # Source: Terminated by signal { $signal }

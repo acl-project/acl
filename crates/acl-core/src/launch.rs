@@ -85,6 +85,7 @@ impl std::fmt::Debug for LaunchCommand {
             .field("main_class", &self.main_class)
             .field("game_args", &sanitized_game_args)
             .field("env_vars", &self.env_vars.keys().collect::<Vec<_>>())
+            .field("max_memory_mb", &self.max_memory_mb)
             .finish()
     }
 }
@@ -379,8 +380,7 @@ impl LaunchCommand {
             Ok(stdio) => stdio,
             Err(err) => {
                 warn!(
-                    "Failed to open game output log '{}', falling back to null
-                    stdio: {err}",
+                    "Failed to open game output log '{}', falling back to null stdio: {err}",
                     output_path.display()
                 );
                 (Stdio::null(), Stdio::null())

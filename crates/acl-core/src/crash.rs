@@ -191,17 +191,29 @@ fn find_latest_file(
         .map(|(path, _)| path)
 }
 
+const MTIME_GRACE_PERIOD: Duration = Duration::from_secs(1);
+
 impl CrashContext {
+    /// Allow a 1-second grace period on file mtime to avoid false negatives
+    /// from coarse-grained Linux filesystem timestamps.
+    fn mtime_cutoff(&self) -> SystemTime {
+        self.spawn_time
+            .checked_sub(MTIME_GRACE_PERIOD)
+            .unwrap_or(self.spawn_time)
+    }
+
     pub fn primary_log_path(&self) -> PathBuf {
+        let since = self.mtime_cutoff();
+
         let logs_dir = self.game_dir.join("logs");
 
         let latest_log = logs_dir.join("latest.log");
-        if is_modified_since(&latest_log, self.spawn_time) {
+        if is_modified_since(&latest_log, since) {
             return latest_log;
         }
 
         let output_log = logs_dir.join("game-output.log");
-        if is_modified_since(&output_log, self.spawn_time) {
+        if is_modified_since(&output_log, since) {
             return output_log;
         }
 
@@ -296,11 +308,7 @@ impl CrashContext {
                     source,
                 })?;
 
-            // Allow a 1-second grace period on file mtime to avoid false positives from coarse-grained Linux timestamps
-            let since = self
-                .spawn_time
-                .checked_sub(Duration::from_secs(1))
-                .unwrap_or(self.spawn_time);
+            let since = self.mtime_cutoff();
 
             let logs_dir = self.game_dir.join("logs");
 
@@ -315,9 +323,11 @@ impl CrashContext {
                 add_file_to_zip(&mut zip, "debug.log", &debug_log, options)?;
             }
 
-            //  game-output.log
+            // game-output.log
             let output_log = logs_dir.join("game-output.log");
-            if fs::metadata(&output_log).is_ok_and(|m| m.is_file() && m.len() > 0) {
+            if fs::metadata(&output_log).is_ok_and(|m| {
+                m.is_file() && m.len() > 0 && m.modified().is_ok_and(|mtime| mtime >= since)
+            }) {
                 add_file_to_zip(&mut zip, "game-output.log", &output_log, options)?;
             }
 
@@ -328,7 +338,7 @@ impl CrashContext {
                 })
                 && let Some(name) = crash_report.file_name().and_then(|n| n.to_str())
             {
-                add_file_to_zip(&mut zip, name, &output_log, options)?;
+                add_file_to_zip(&mut zip, name, &crash_report, options)?;
             }
 
             // hs_err_pid*.log (match the exact PID from this run first, otherwise fall back to the most recent file)
@@ -355,6 +365,11 @@ impl CrashContext {
             }) {
                 add_file_to_zip(&mut zip, "launcher.log", &launcher_log, options)?;
             }
+
+            zip.finish().map_err(|source| CoreError::Zip {
+                path: dest_zip.to_path_buf(),
+                source,
+            })?;
 
             Ok(())
         })();
