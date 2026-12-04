@@ -907,6 +907,8 @@ impl ModsPage {
         }
         if !result.succeeded.is_empty() {
             self.spawn_load(sender);
+        } else if clear_selection {
+            self.rebuild_list(sender);
         }
     }
 }
