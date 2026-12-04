@@ -1520,3 +1520,267 @@ impl Component for ModsPage {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acl_core::CoreError;
+
+    fn strip_bidi_isolates(text: &str) -> String {
+        text.chars()
+            .filter(|&c| c != '\u{2068}' && c != '\u{2069}')
+            .collect()
+    }
+
+    fn sample_entry(file_name: &str, display_name: &str, enabled: bool) -> ModEntry {
+        ModEntry {
+            file_name: file_name.to_string(),
+            display_name: display_name.to_string(),
+            path: PathBuf::from(format!("/mods/{file_name}")),
+            enabled,
+            size: 2048,
+        }
+    }
+
+    #[test]
+    fn test_mod_status_filter() {
+        assert_eq!(ModStatusFilter::default(), ModStatusFilter::All);
+
+        assert_eq!(
+            ModStatusFilter::from_toggle_name(Some("all")),
+            ModStatusFilter::All
+        );
+        assert_eq!(
+            ModStatusFilter::from_toggle_name(Some("enabled")),
+            ModStatusFilter::Enabled
+        );
+        assert_eq!(
+            ModStatusFilter::from_toggle_name(Some("disabled")),
+            ModStatusFilter::Disabled
+        );
+        assert_eq!(
+            ModStatusFilter::from_toggle_name(None),
+            ModStatusFilter::All
+        );
+        assert_eq!(
+            ModStatusFilter::from_toggle_name(Some("other")),
+            ModStatusFilter::All
+        );
+
+        assert_eq!(ModStatusFilter::All.as_str(), "all");
+        assert_eq!(ModStatusFilter::Enabled.as_str(), "enabled");
+        assert_eq!(ModStatusFilter::Disabled.as_str(), "disabled");
+
+        assert!(ModStatusFilter::All.matches(true));
+        assert!(ModStatusFilter::All.matches(false));
+        assert!(ModStatusFilter::Enabled.matches(true));
+        assert!(!ModStatusFilter::Enabled.matches(false));
+        assert!(!ModStatusFilter::Disabled.matches(true));
+        assert!(ModStatusFilter::Disabled.matches(false));
+    }
+
+    #[test]
+    fn test_matches_mod_entry() {
+        let enabled_mod = sample_entry("sodium-fabric-0.6.jar", "Sodium", true);
+        let disabled_mod = sample_entry("iris-1.8.jar.disabled", "Iris", false);
+
+        // Status filtering with empty/whitespace query
+        assert!(ModsPage::matches_mod_entry(
+            &enabled_mod,
+            "",
+            ModStatusFilter::All
+        ));
+        assert!(ModsPage::matches_mod_entry(
+            &enabled_mod,
+            "   ",
+            ModStatusFilter::Enabled
+        ));
+        assert!(!ModsPage::matches_mod_entry(
+            &enabled_mod,
+            "",
+            ModStatusFilter::Disabled
+        ));
+        assert!(ModsPage::matches_mod_entry(
+            &disabled_mod,
+            "",
+            ModStatusFilter::Disabled
+        ));
+        assert!(!ModsPage::matches_mod_entry(
+            &disabled_mod,
+            "",
+            ModStatusFilter::Enabled
+        ));
+
+        // Case-insensitive match against display_name and file_name
+        assert!(ModsPage::matches_mod_entry(
+            &enabled_mod,
+            "  SODIUM ",
+            ModStatusFilter::All
+        ));
+        assert!(ModsPage::matches_mod_entry(
+            &enabled_mod,
+            "fabric-0.6",
+            ModStatusFilter::Enabled
+        ));
+        assert!(ModsPage::matches_mod_entry(
+            &disabled_mod,
+            "DISABLED",
+            ModStatusFilter::Disabled
+        ));
+        assert!(!ModsPage::matches_mod_entry(
+            &enabled_mod,
+            "lithium",
+            ModStatusFilter::All
+        ));
+    }
+
+    #[test]
+    fn test_format_batch_toggle_toast() {
+        let skipped_only = BatchModResult {
+            succeeded: Vec::new(),
+            skipped: vec!["a.jar".to_string()],
+            failed: Vec::new(),
+        };
+        assert_eq!(
+            strip_bidi_isolates(&ModsPage::format_batch_toggle_toast(true, &skipped_only)),
+            "Selected mods are already enabled"
+        );
+        assert_eq!(
+            strip_bidi_isolates(&ModsPage::format_batch_toggle_toast(false, &skipped_only)),
+            "Selected mods are already disabled"
+        );
+
+        let all_ok = BatchModResult {
+            succeeded: vec!["a.jar".to_string(), "b.jar".to_string()],
+            skipped: Vec::new(),
+            failed: Vec::new(),
+        };
+        assert_eq!(
+            strip_bidi_isolates(&ModsPage::format_batch_toggle_toast(true, &all_ok)),
+            "Enabled 2 mods"
+        );
+        assert_eq!(
+            strip_bidi_isolates(&ModsPage::format_batch_toggle_toast(false, &all_ok)),
+            "Disabled 2 mods"
+        );
+
+        let partial = BatchModResult {
+            succeeded: vec!["a.jar".to_string()],
+            skipped: Vec::new(),
+            failed: vec![(
+                "b.jar".to_string(),
+                CoreError::ModNotFound {
+                    name: "b.jar".to_string(),
+                },
+            )],
+        };
+        assert_eq!(
+            strip_bidi_isolates(&ModsPage::format_batch_toggle_toast(true, &partial)),
+            "Enabled 1 mods, 1 failed"
+        );
+        assert_eq!(
+            strip_bidi_isolates(&ModsPage::format_batch_toggle_toast(false, &partial)),
+            "Disabled 1 mods, 1 failed"
+        );
+    }
+
+    #[test]
+    fn test_format_delete_toast() {
+        let all_ok = BatchModResult {
+            succeeded: vec!["a.jar".to_string(), "b.jar".to_string()],
+            skipped: Vec::new(),
+            failed: Vec::new(),
+        };
+        assert_eq!(
+            strip_bidi_isolates(&ModsPage::format_delete_toast(&all_ok)),
+            "Deleted 2 mods"
+        );
+
+        let all_failed = BatchModResult {
+            succeeded: Vec::new(),
+            skipped: Vec::new(),
+            failed: vec![(
+                "missing.jar".to_string(),
+                CoreError::ModNotFound {
+                    name: "missing.jar".to_string(),
+                },
+            )],
+        };
+        assert_eq!(
+            strip_bidi_isolates(&ModsPage::format_delete_toast(&all_failed)),
+            "Failed to find mod missing.jar"
+        );
+
+        let partial = BatchModResult {
+            succeeded: vec!["a.jar".to_string()],
+            skipped: Vec::new(),
+            failed: vec![(
+                "missing.jar".to_string(),
+                CoreError::ModNotFound {
+                    name: "missing.jar".to_string(),
+                },
+            )],
+        };
+        assert_eq!(
+            strip_bidi_isolates(&ModsPage::format_delete_toast(&partial)),
+            "Deleted 1 mods, 1 failed"
+        );
+    }
+
+    #[test]
+    fn test_format_import_toast() {
+        let skipped_only = BatchModResult {
+            succeeded: Vec::new(),
+            skipped: vec!["a.jar".to_string(), "b.jar".to_string()],
+            failed: Vec::new(),
+        };
+        assert_eq!(
+            strip_bidi_isolates(&ModsPage::format_import_toast(&skipped_only)),
+            "Skipped 2 mods already in this instance"
+        );
+
+        let all_ok = BatchModResult {
+            succeeded: vec![
+                "a.jar".to_string(),
+                "b.jar".to_string(),
+                "c.jar".to_string(),
+            ],
+            skipped: Vec::new(),
+            failed: Vec::new(),
+        };
+        assert_eq!(
+            strip_bidi_isolates(&ModsPage::format_import_toast(&all_ok)),
+            "Imported 3 mods"
+        );
+
+        let all_failed = BatchModResult {
+            succeeded: Vec::new(),
+            skipped: Vec::new(),
+            failed: vec![(
+                "notes.txt".to_string(),
+                CoreError::InvalidFileName {
+                    name: "notes.txt".to_string(),
+                },
+            )],
+        };
+        assert_eq!(
+            strip_bidi_isolates(&ModsPage::format_import_toast(&all_failed)),
+            "Invalid filename: notes.txt"
+        );
+
+        let partial = BatchModResult {
+            succeeded: vec!["a.jar".to_string()],
+            skipped: Vec::new(),
+            failed: vec![(
+                "notes.txt".to_string(),
+                CoreError::InvalidFileName {
+                    name: "notes.txt".to_string(),
+                },
+            )],
+        };
+        assert_eq!(
+            strip_bidi_isolates(&ModsPage::format_import_toast(&partial)),
+            "Imported 1 mods, 1 failed"
+        );
+    }
+}

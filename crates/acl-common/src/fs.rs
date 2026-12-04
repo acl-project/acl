@@ -363,4 +363,41 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn test_is_safe_filename() {
+        for valid in [
+            "sodium.jar",
+            "mod-1.0.0+mc1.21.jar.disabled",
+            "mod with spaces.jar",
+            ".hidden",
+            "模组.jar",
+        ] {
+            assert!(
+                is_safe_filename(valid),
+                "expected filename '{valid}' to be safe"
+            );
+        }
+
+        for invalid in [
+            "",
+            ".",
+            "..",
+            "a/b.jar",
+            r"a\b.jar",
+            "/etc/passwd",
+            "../escape.jar",
+            "bad\0name.jar",
+            "bad\nname.jar",
+            "bad\rname.jar",
+            "bad\tname.jar",
+            "bad\x1fname.jar",
+            "bad\x7fname.jar",
+        ] {
+            assert!(
+                !is_safe_filename(invalid),
+                "expected filename '{invalid:?}' to be unsafe"
+            );
+        }
+    }
 }

@@ -469,3 +469,21 @@ impl SimpleComponent for InstanceDetail {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_nav_page_from_str_and_as_str() {
+        assert_eq!(NavPage::default(), NavPage::Settings);
+        assert_eq!(NavPage::Settings.as_str(), "settings");
+        assert_eq!(NavPage::Mods.as_str(), "mods");
+
+        assert_eq!("settings".parse::<NavPage>(), Ok(NavPage::Settings));
+        assert_eq!("mods".parse::<NavPage>(), Ok(NavPage::Mods));
+        assert_eq!("unknown".parse::<NavPage>(), Err(()));
+        assert_eq!("Mods".parse::<NavPage>(), Err(()));
+        assert_eq!("".parse::<NavPage>(), Err(()));
+    }
+}
