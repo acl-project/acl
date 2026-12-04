@@ -420,6 +420,7 @@ impl SimpleComponent for InstanceDetail {
             }
             InstanceDetailInput::SetCurrentInstance(id) => {
                 self.current = Some(id.clone());
+                self.current_page = NavPage::Settings;
                 self.settings
                     .emit(InstanceSettingsInput::SetCurrentInstance(id.clone()));
                 self.mods.emit(ModsInput::SetCurrentInstance(id));
@@ -452,6 +453,9 @@ impl SimpleComponent for InstanceDetail {
                 self.stack
                     .page(self.settings.widget())
                     .set_title(Some(&NavPage::Settings.title()));
+                self.stack
+                    .page(self.mods.widget())
+                    .set_title(Some(&NavPage::Mods.title()));
             }
             InstanceDetailInput::Navigate(page) => {
                 self.current_page = page;

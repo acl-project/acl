@@ -353,6 +353,10 @@ pub enum ModsCmdOutput {
         request_id: u64,
         result: BatchModResult,
     },
+
+    ShowLoading {
+        request_id: u64,
+    },
 }
 
 pub struct ModsPage {
@@ -405,7 +409,10 @@ impl ModsPage {
 
     fn content_page(&self) -> &'static str {
         match &self.state {
-            LoadState::Idle | LoadState::Loading => "loading",
+            // Under 150ms: keep blank for now, don't show the spinner yet
+            LoadState::Idle => "idle",
+            // Still scanning after 150ms: show the spinner now
+            LoadState::Loading => "loading",
             LoadState::Error(_) => "error",
             LoadState::Ready => {
                 if self.mod_list.is_empty() {
@@ -496,7 +503,7 @@ impl ModsPage {
 
         self.request_id = self.request_id.wrapping_add(1);
         let request_id = self.request_id;
-        self.state = LoadState::Loading;
+        self.busy = true;
 
         sender.oneshot_command(async move {
             let result = relm4::tokio::task::spawn_blocking(move || {
@@ -511,6 +518,13 @@ impl ModsPage {
 
             ModsCmdOutput::ModsLoaded { request_id, result }
         });
+        // Only show the loading spinner if loading takes over 150ms, to avoid flickering when mods load too fast.
+        if self.state != LoadState::Ready {
+            sender.oneshot_command(async move {
+                relm4::tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+                ModsCmdOutput::ShowLoading { request_id }
+            });
+        }
     }
 
     fn spawn_toggle_mod(
@@ -895,7 +909,8 @@ impl Component for ModsPage {
             set_transition_duration: 150,
 
             add_named[Some("unsupported")] = &adw::StatusPage {
-                set_icon_name: Some("application-x-addon-symbolic"),
+                add_css_class: "compact",
+                set_icon_name: Some("action-unavailable-symbolic"),
                 #[watch]
                 set_title: &t!("instance-mods-unsupported-title", "Mods Not Supported"),
                 #[watch]
@@ -1043,6 +1058,8 @@ impl Component for ModsPage {
                         },
 
                     },
+
+                    add_named[Some("idle")] = &gtk::Box {},
 
                     add_named[Some("empty")] = &adw::StatusPage {
                         add_css_class: "compact",
@@ -1246,11 +1263,9 @@ impl Component for ModsPage {
 
                 self.mod_list.clear();
 
-                if self.is_vanilla() {
-                    self.state = LoadState::Idle;
-                } else {
-                    self.spawn_load(&sender);
-                }
+                self.state = LoadState::Idle;
+
+                // No need to spawn a list-loading task here, since one already runs on enter.
             }
             ModsInput::Reload => {
                 if !self.is_vanilla() && !self.is_busy() {
@@ -1374,8 +1389,22 @@ impl Component for ModsPage {
     ) {
         match msg {
             ModsCmdOutput::ModsLoaded { request_id, result } if request_id == self.request_id => {
+                self.busy = false;
                 match result {
                     Ok(entries) => {
+                        let unchanged = self.state == LoadState::Ready
+                            && usize::try_from(self.mod_list.len())
+                                .is_ok_and(|len| len == entries.len())
+                            && (0..self.mod_list.len()).zip(&entries).all(|(i, e)| {
+                                self.mod_list
+                                    .get(i)
+                                    .is_some_and(|item| item.borrow().entry == *e)
+                            });
+
+                        if unchanged {
+                            return;
+                        }
+
                         // Drop any selected file names that no longer exist on disk.
                         let existing: HashSet<&str> =
                             entries.iter().map(|m| m.file_name.as_str()).collect();
@@ -1446,7 +1475,11 @@ impl Component for ModsPage {
                 let toast = Self::format_import_toast(&result);
                 self.finish_batch("import", toast, false, &result, &sender);
             }
-
+            ModsCmdOutput::ShowLoading { request_id }
+                if request_id == self.request_id && self.busy =>
+            {
+                self.state = LoadState::Loading;
+            }
             _ => {} // Silently ignore expired request_id branches
         }
     }
