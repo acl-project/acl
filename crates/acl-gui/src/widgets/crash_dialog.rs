@@ -250,3 +250,102 @@ pub fn show_crash_dialog(parent: &impl IsA<gtk::Widget>, ctx: CrashContext) {
 
     dialog.present(Some(parent));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acl_core::ModLoader;
+    use std::path::PathBuf;
+    use std::time::UNIX_EPOCH;
+
+    fn strip_bidi_isolates(s: &str) -> String {
+        s.chars()
+            .filter(|&c| c != '\u{2068}' && c != '\u{2069}')
+            .collect()
+    }
+
+    fn mock_crash_context(exit_reason: ExitReason) -> CrashContext {
+        CrashContext {
+            instance_id: "fabric-1-21".to_string(),
+            instance_name: "Fabric 1.21".to_string(),
+            game_version: "1.21.1".to_string(),
+            mod_loader: ModLoader::Fabric,
+            mod_loader_version: Some("0.16.5".to_string()),
+            game_dir: PathBuf::from("/mock/game"),
+            launcher_logs_dir: PathBuf::from("/mock/logs"),
+            spawn_time: UNIX_EPOCH,
+            pid: Some(1234),
+            java_version: "21.0.4".to_string(),
+            max_memory_mb: 4096,
+            exit_reason,
+        }
+    }
+
+    #[test]
+    fn test_format_exit_reason() {
+        assert_eq!(
+            strip_bidi_isolates(&format_exit_reason(ExitReason::Code(1))),
+            "Exit code 1"
+        );
+        assert_eq!(
+            strip_bidi_isolates(&format_exit_reason(ExitReason::Signal(9))),
+            "Terminated by signal 9 (SIGKILL)"
+        );
+        assert_eq!(
+            strip_bidi_isolates(&format_exit_reason(ExitReason::Signal(11))),
+            "Terminated by signal 11 (SIGSEGV)"
+        );
+        assert_eq!(
+            strip_bidi_isolates(&format_exit_reason(ExitReason::Signal(99))),
+            "Terminated by signal 99"
+        );
+        assert_eq!(
+            strip_bidi_isolates(&format_exit_reason(ExitReason::Unknown)),
+            "Unknown exit status"
+        );
+    }
+
+    #[test]
+    fn test_build_export_filename_structure() {
+        let name = build_export_filename("my-instance");
+        let rest = name
+            .strip_prefix("acl-crash-my-instance-")
+            .expect("filename should start with acl-crash-<instance_id>-");
+        let ts = rest
+            .strip_suffix(".zip")
+            .expect("filename should end with .zip");
+
+        let is_valid_timestamp = ts == "latest"
+            || (ts.len() == 15
+                && ts.as_bytes()[8] == b'-'
+                && ts[..8].bytes().all(|b| b.is_ascii_digit())
+                && ts[9..].bytes().all(|b| b.is_ascii_digit()));
+        assert!(
+            is_valid_timestamp,
+            "unexpected timestamp segment in filename: {name}"
+        );
+    }
+
+    #[test]
+    fn test_build_description_normal_and_sigkill() {
+        let notice = "If you need help from others, please export and send the logs instead of sending a screenshot of this window.";
+        let sigkill_hint =
+            "The process may have been killed by the system due to running out of memory.";
+
+        let normal_desc =
+            strip_bidi_isolates(&build_description(&mock_crash_context(ExitReason::Code(1))));
+        assert_eq!(
+            normal_desc,
+            format!("Fabric 1.21 · Exit code 1\n\n{notice}")
+        );
+        assert!(!normal_desc.contains(sigkill_hint));
+
+        let sigkill_desc = strip_bidi_isolates(&build_description(&mock_crash_context(
+            ExitReason::Signal(9),
+        )));
+        assert_eq!(
+            sigkill_desc,
+            format!("Fabric 1.21 · Terminated by signal 9 (SIGKILL)\n{sigkill_hint}\n\n{notice}")
+        );
+    }
+}

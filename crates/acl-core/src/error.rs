@@ -273,4 +273,16 @@ mod tests {
         };
         assert_eq!(not_found.to_string(), "Failed to find mod missing.jar");
     }
+
+    #[test]
+    fn test_zip_error_display() {
+        let zip_err = CoreError::Zip {
+            path: PathBuf::from("/tmp/crash.zip"),
+            source: zip::result::ZipError::FileNotFound,
+        };
+        assert_eq!(
+            zip_err.to_string(),
+            "Zip archive error at path '/tmp/crash.zip': specified file not found in archive"
+        );
+    }
 }

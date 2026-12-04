@@ -381,3 +381,434 @@ impl CrashContext {
         write_res
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acl_common::fs::TempDirGuard;
+    use std::collections::BTreeMap;
+    use std::io::Read;
+    use std::time::UNIX_EPOCH;
+    use zip::ZipArchive;
+
+    fn write_file_with_mtime(path: &Path, content: &[u8], mtime: SystemTime) {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).expect("failed to create parent directory");
+        }
+        let mut file = fs::File::create(path).expect("failed to create test file");
+        file.write_all(content).expect("failed to write test file");
+        file.set_modified(mtime).expect("failed to set file mtime");
+    }
+
+    fn mock_context(
+        game_dir: PathBuf,
+        launcher_logs_dir: PathBuf,
+        spawn_time: SystemTime,
+    ) -> CrashContext {
+        CrashContext {
+            instance_id: "fabric-1-21".to_string(),
+            instance_name: "Fabric 1.21".to_string(),
+            game_version: "1.21.1".to_string(),
+            mod_loader: ModLoader::Fabric,
+            mod_loader_version: Some("0.16.5".to_string()),
+            game_dir,
+            launcher_logs_dir,
+            spawn_time,
+            pid: Some(4242),
+            java_version: "21.0.4".to_string(),
+            max_memory_mb: 4096,
+            exit_reason: ExitReason::Code(1),
+        }
+    }
+
+    fn read_zip_entries(zip_path: &Path) -> BTreeMap<String, Vec<u8>> {
+        let file = fs::File::open(zip_path).expect("failed to open exported zip");
+        let mut archive = ZipArchive::new(file).expect("exported file should be a valid zip");
+        let mut entries = BTreeMap::new();
+        for i in 0..archive.len() {
+            let mut entry = archive.by_index(i).expect("failed to read zip entry");
+            let mut buf = Vec::new();
+            entry
+                .read_to_end(&mut buf)
+                .expect("failed to decompress zip entry");
+            entries.insert(entry.name().to_string(), buf);
+        }
+        entries
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_exit_reason_from_status() {
+        let ok_status = ExitStatus::from_raw(0);
+        assert_eq!(ExitReason::from_status(ok_status), None);
+
+        let code_1 = ExitStatus::from_raw(1 << 8);
+        assert_eq!(ExitReason::from_status(code_1), Some(ExitReason::Code(1)));
+
+        let code_143 = ExitStatus::from_raw(143 << 8);
+        assert_eq!(
+            ExitReason::from_status(code_143),
+            Some(ExitReason::Code(143))
+        );
+
+        let sigkill = ExitStatus::from_raw(9);
+        assert_eq!(
+            ExitReason::from_status(sigkill),
+            Some(ExitReason::Signal(9))
+        );
+
+        let sigsegv = ExitStatus::from_raw(11);
+        assert_eq!(
+            ExitReason::from_status(sigsegv),
+            Some(ExitReason::Signal(11))
+        );
+    }
+
+    #[test]
+    fn test_exit_reason_signal_name_is_sigkill_and_display() {
+        let known_signals = [
+            (2, "SIGINT"),
+            (4, "SIGILL"),
+            (6, "SIGABRT"),
+            (7, "SIGBUS"),
+            (8, "SIGFPE"),
+            (9, "SIGKILL"),
+            (11, "SIGSEGV"),
+            (13, "SIGPIPE"),
+            (15, "SIGTERM"),
+        ];
+
+        for (sig, expected_name) in known_signals {
+            assert_eq!(ExitReason::signal_name(sig), Some(expected_name));
+            assert_eq!(
+                ExitReason::Signal(sig).to_string(),
+                format!("Terminated by signal {sig} ({expected_name})")
+            );
+        }
+
+        assert_eq!(ExitReason::signal_name(99), None);
+        assert_eq!(
+            ExitReason::Signal(99).to_string(),
+            "Terminated by signal 99"
+        );
+        assert_eq!(ExitReason::Code(255).to_string(), "Exit code 255");
+        assert_eq!(ExitReason::Unknown.to_string(), "Unknown exit status");
+
+        assert!(ExitReason::Signal(9).is_sigkill());
+        assert!(!ExitReason::Code(9).is_sigkill());
+        assert!(!ExitReason::Signal(11).is_sigkill());
+        assert!(!ExitReason::Unknown.is_sigkill());
+    }
+
+    #[test]
+    fn test_mtime_cutoff_grace_period() {
+        let spawn = UNIX_EPOCH + Duration::from_secs(100);
+        let ctx = mock_context(PathBuf::from("/game"), PathBuf::from("/logs"), spawn);
+        assert_eq!(ctx.mtime_cutoff(), UNIX_EPOCH + Duration::from_secs(99));
+
+        let expected_epoch_cutoff = UNIX_EPOCH
+            .checked_sub(MTIME_GRACE_PERIOD)
+            .unwrap_or(UNIX_EPOCH);
+        let epoch_ctx = mock_context(PathBuf::from("/game"), PathBuf::from("/logs"), UNIX_EPOCH);
+        assert_eq!(epoch_ctx.mtime_cutoff(), expected_epoch_cutoff);
+    }
+
+    #[test]
+    fn test_primary_log_path_priority_and_fallbacks() {
+        let temp = TempDirGuard::create_in_temp("acl-crash-primary-log").expect("create temp dir");
+        let game_dir = temp.path().join("game");
+        let launcher_logs_dir = temp.path().join("launcher-logs");
+        fs::create_dir_all(&game_dir).expect("create game dir");
+
+        let spawn_time = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let ctx = mock_context(game_dir.clone(), launcher_logs_dir, spawn_time);
+
+        // 1. Neither logs dir nor log files exist -> fall back to game_dir
+        assert_eq!(ctx.primary_log_path(), game_dir);
+
+        // 2. logs dir exists, but logs are stale -> fall back to logs dir
+        let logs_dir = game_dir.join("logs");
+        let latest_log = logs_dir.join("latest.log");
+        let output_log = logs_dir.join("game-output.log");
+        let stale_time = spawn_time - Duration::from_secs(10);
+        write_file_with_mtime(&latest_log, b"old latest", stale_time);
+        write_file_with_mtime(&output_log, b"old output", stale_time);
+        assert_eq!(ctx.primary_log_path(), logs_dir);
+
+        // 3. Only game-output.log is within the 1s grace period -> returns game-output.log
+        let grace_time = spawn_time - Duration::from_millis(500);
+        write_file_with_mtime(&output_log, b"fresh output", grace_time);
+        assert_eq!(ctx.primary_log_path(), output_log);
+
+        // 4. Both latest.log and game-output.log are fresh -> prefers latest.log
+        write_file_with_mtime(
+            &latest_log,
+            b"fresh latest",
+            spawn_time + Duration::from_secs(1),
+        );
+        assert_eq!(ctx.primary_log_path(), latest_log);
+    }
+
+    #[test]
+    fn test_build_summary_with_and_without_mods() {
+        let temp = TempDirGuard::create_in_temp("acl-crash-summary").expect("create temp dir");
+        let game_dir = temp.path().join("game");
+        let launcher_logs_dir = temp.path().join("launcher-logs");
+        let spawn_time = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+
+        // Without mods and without mod_loader_version
+        let mut ctx = mock_context(game_dir.clone(), launcher_logs_dir, spawn_time);
+        ctx.mod_loader = ModLoader::Vanilla;
+        ctx.mod_loader_version = None;
+        ctx.exit_reason = ExitReason::Signal(9);
+
+        let summary_no_mods = ctx.build_summary();
+        assert!(summary_no_mods.contains("Instance: Fabric 1.21 (fabric-1-21)\n"));
+        assert!(summary_no_mods.contains("Minecraft: 1.21.1\n"));
+        assert!(summary_no_mods.contains("Mod Loader: Vanilla\n"));
+        assert!(summary_no_mods.contains("Java: 21.0.4\n"));
+        assert!(summary_no_mods.contains("Max Memory: 4096 MiB\n"));
+        assert!(summary_no_mods.contains("Exit Reason: Terminated by signal 9 (SIGKILL)\n"));
+        assert!(
+            summary_no_mods.contains(&format!("Launcher: ACL {}\n", env!("CARGO_PKG_VERSION")))
+        );
+        assert!(summary_no_mods.contains("OS: "));
+        assert!(summary_no_mods.contains("Flatpak: "));
+        assert!(summary_no_mods.contains("Session: "));
+        assert!(summary_no_mods.contains("System Memory: "));
+        assert!(summary_no_mods.contains("Mods: None\n"));
+
+        // With enabled and disabled mods plus mod_loader_version
+        ctx.mod_loader = ModLoader::Fabric;
+        ctx.mod_loader_version = Some("0.16.5".to_string());
+        let mods_dir = game_dir.join("mods");
+        write_file_with_mtime(&mods_dir.join("sodium.jar"), b"jar", spawn_time);
+        write_file_with_mtime(&mods_dir.join("lithium.jar"), b"jar", spawn_time);
+        write_file_with_mtime(&mods_dir.join("disabled.jar.disabled"), b"jar", spawn_time);
+
+        let summary_with_mods = ctx.build_summary();
+        assert!(summary_with_mods.contains("Mod Loader: Fabric 0.16.5\n"));
+        assert!(summary_with_mods.contains("Mods (2):\n"));
+        assert!(summary_with_mods.contains("- sodium.jar\n"));
+        assert!(summary_with_mods.contains("- lithium.jar\n"));
+        assert!(!summary_with_mods.contains("disabled.jar.disabled"));
+    }
+
+    #[test]
+    fn test_export_crash_bundle_collects_fresh_files_and_filters_stale() {
+        let temp = TempDirGuard::create_in_temp("acl-crash-export").expect("create temp dir");
+        let game_dir = temp.path().join("game");
+        let launcher_logs_dir = temp.path().join("launcher-logs");
+        let spawn_time = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let stale_time = spawn_time - Duration::from_secs(10);
+        let fresh_1 = spawn_time + Duration::from_secs(1);
+        let fresh_2 = spawn_time + Duration::from_secs(2);
+
+        // Fresh logs
+        let logs_dir = game_dir.join("logs");
+        write_file_with_mtime(&logs_dir.join("latest.log"), b"latest content", fresh_1);
+        write_file_with_mtime(&logs_dir.join("debug.log"), b"debug content", fresh_1);
+        write_file_with_mtime(
+            &logs_dir.join("game-output.log"),
+            b"stdout/stderr output",
+            fresh_1,
+        );
+
+        // Crash reports: one stale, two fresh, one unrelated file
+        let crash_dir = game_dir.join("crash-reports");
+        write_file_with_mtime(&crash_dir.join("crash-old.txt"), b"stale crash", stale_time);
+        write_file_with_mtime(
+            &crash_dir.join("crash-earlier.txt"),
+            b"earlier crash",
+            fresh_1,
+        );
+        write_file_with_mtime(
+            &crash_dir.join("crash-latest.txt"),
+            b"actual crash report",
+            fresh_2,
+        );
+        write_file_with_mtime(&crash_dir.join("notes.txt"), b"not a crash", fresh_2);
+
+        // hs_err: exact PID match should win over a newer unrelated PID file
+        write_file_with_mtime(
+            &game_dir.join("hs_err_pid4242.log"),
+            b"exact pid hs_err",
+            fresh_1,
+        );
+        write_file_with_mtime(
+            &game_dir.join("hs_err_pid9999.log"),
+            b"other pid hs_err",
+            fresh_2,
+        );
+
+        // Launcher logs: picks latest acl.*.log regardless of spawn_time
+        write_file_with_mtime(
+            &launcher_logs_dir.join("acl.2026-01-01.log"),
+            b"older launcher log",
+            stale_time,
+        );
+        write_file_with_mtime(
+            &launcher_logs_dir.join("acl.2026-01-02.log"),
+            b"latest launcher log",
+            fresh_1,
+        );
+        write_file_with_mtime(
+            &launcher_logs_dir.join("other.log"),
+            b"ignored log",
+            fresh_2,
+        );
+
+        let ctx = mock_context(game_dir, launcher_logs_dir, spawn_time);
+        let dest_zip = temp.path().join("bundle.zip");
+        ctx.export_crash_bundle(&dest_zip)
+            .expect("export_crash_bundle should succeed");
+
+        let entries = read_zip_entries(&dest_zip);
+        assert!(entries.contains_key("summary.txt"));
+        assert_eq!(
+            entries.get("latest.log").map(Vec::as_slice),
+            Some(b"latest content".as_slice())
+        );
+        assert_eq!(
+            entries.get("debug.log").map(Vec::as_slice),
+            Some(b"debug content".as_slice())
+        );
+        assert_eq!(
+            entries.get("game-output.log").map(Vec::as_slice),
+            Some(b"stdout/stderr output".as_slice())
+        );
+        assert_eq!(
+            entries.get("crash-latest.txt").map(Vec::as_slice),
+            Some(b"actual crash report".as_slice())
+        );
+        assert!(!entries.contains_key("crash-old.txt"));
+        assert!(!entries.contains_key("crash-earlier.txt"));
+        assert!(!entries.contains_key("notes.txt"));
+        assert_eq!(
+            entries.get("hs_err_pid4242.log").map(Vec::as_slice),
+            Some(b"exact pid hs_err".as_slice())
+        );
+        assert!(!entries.contains_key("hs_err_pid9999.log"));
+        assert_eq!(
+            entries.get("launcher.log").map(Vec::as_slice),
+            Some(b"latest launcher log".as_slice())
+        );
+    }
+
+    #[test]
+    fn test_export_crash_bundle_skips_stale_or_empty_logs_and_falls_back_hs_err() {
+        let temp =
+            TempDirGuard::create_in_temp("acl-crash-export-fallback").expect("create temp dir");
+        let game_dir = temp.path().join("game");
+        let launcher_logs_dir = temp.path().join("launcher-logs");
+        let spawn_time = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let stale_time = spawn_time - Duration::from_secs(10);
+        let fresh_1 = spawn_time + Duration::from_secs(1);
+        let fresh_2 = spawn_time + Duration::from_secs(2);
+
+        let logs_dir = game_dir.join("logs");
+        write_file_with_mtime(&logs_dir.join("latest.log"), b"stale latest", stale_time);
+        write_file_with_mtime(&logs_dir.join("debug.log"), b"stale debug", stale_time);
+        // Empty fresh game-output.log should be excluded
+        write_file_with_mtime(&logs_dir.join("game-output.log"), b"", fresh_1);
+
+        // No hs_err_pid4242.log -> should fall back to latest fresh hs_err_pid*.log
+        write_file_with_mtime(
+            &game_dir.join("hs_err_pid1111.log"),
+            b"stale hs_err",
+            stale_time,
+        );
+        write_file_with_mtime(
+            &game_dir.join("hs_err_pid2222.log"),
+            b"earlier fresh",
+            fresh_1,
+        );
+        write_file_with_mtime(
+            &game_dir.join("hs_err_pid3333.log"),
+            b"latest fresh",
+            fresh_2,
+        );
+
+        let ctx = mock_context(game_dir, launcher_logs_dir, spawn_time);
+        let dest_zip = temp.path().join("fallback.zip");
+        ctx.export_crash_bundle(&dest_zip)
+            .expect("export_crash_bundle should succeed");
+
+        let entries = read_zip_entries(&dest_zip);
+        assert_eq!(entries.len(), 2);
+        assert!(entries.contains_key("summary.txt"));
+        assert_eq!(
+            entries.get("hs_err_pid3333.log").map(Vec::as_slice),
+            Some(b"latest fresh".as_slice())
+        );
+
+        // Stale non-empty game-output.log should also be excluded
+        write_file_with_mtime(&logs_dir.join("game-output.log"), b"old output", stale_time);
+        let dest_zip_2 = temp.path().join("stale-output.zip");
+        ctx.export_crash_bundle(&dest_zip_2)
+            .expect("export_crash_bundle should succeed");
+        let entries_2 = read_zip_entries(&dest_zip_2);
+        assert!(!entries_2.contains_key("game-output.log"));
+    }
+
+    #[test]
+    fn test_export_crash_bundle_truncates_large_log() {
+        let temp = TempDirGuard::create_in_temp("acl-crash-truncate").expect("create temp dir");
+        let game_dir = temp.path().join("game");
+        let launcher_logs_dir = temp.path().join("launcher-logs");
+        let spawn_time = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let fresh = spawn_time + Duration::from_secs(1);
+
+        let latest_log = game_dir.join("logs").join("latest.log");
+        fs::create_dir_all(latest_log.parent().expect("has parent")).expect("create logs dir");
+
+        let extra_prefix = vec![b'A'; 128];
+        let marker = b"END_OF_LOG_12345";
+        let middle_chunk = vec![b'B'; 64 * 1024];
+        let total_middle = (MAX_LOG_BYTES as usize) - marker.len();
+
+        {
+            let mut f = fs::File::create(&latest_log).expect("create large log");
+            f.write_all(&extra_prefix).expect("write prefix");
+            let mut remaining = total_middle;
+            while remaining > 0 {
+                let n = remaining.min(middle_chunk.len());
+                f.write_all(&middle_chunk[..n]).expect("write middle");
+                remaining -= n;
+            }
+            f.write_all(marker).expect("write tail marker");
+            f.set_modified(fresh).expect("set mtime");
+        }
+
+        let ctx = mock_context(game_dir, launcher_logs_dir, spawn_time);
+        let dest_zip = temp.path().join("truncated.zip");
+        ctx.export_crash_bundle(&dest_zip)
+            .expect("export_crash_bundle should succeed for oversized log");
+
+        let entries = read_zip_entries(&dest_zip);
+        let content = entries
+            .get("latest.log")
+            .expect("latest.log should be included");
+
+        let header = b"[Truncated: showing last 20 MiB]\n";
+        assert!(content.starts_with(header));
+        assert_eq!(content.len(), header.len() + MAX_LOG_BYTES as usize);
+        assert!(!content[header.len()..].contains(&b'A'));
+        assert!(content.ends_with(marker));
+    }
+
+    #[test]
+    fn test_export_crash_bundle_invalid_destination_returns_io_error() {
+        let temp = TempDirGuard::create_in_temp("acl-crash-err").expect("create temp dir");
+        let game_dir = temp.path().join("game");
+        let launcher_logs_dir = temp.path().join("launcher-logs");
+        let spawn_time = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let ctx = mock_context(game_dir, launcher_logs_dir, spawn_time);
+
+        // Passing an existing directory path as dest_zip must fail with CoreError::Io
+        let err = ctx
+            .export_crash_bundle(temp.path())
+            .expect_err("directory destination should fail");
+        assert!(matches!(err, CoreError::Io { path, .. } if path == temp.path()));
+    }
+}

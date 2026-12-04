@@ -1513,6 +1513,38 @@ mod tests {
             format!("{manual:?}"),
             "OpenManualDownloads { instance_id: \"inst_1\", launch_after: true }"
         );
+
+        let crash_ctx = CrashContext {
+            instance_id: "inst_1".to_string(),
+            instance_name: "Test Instance".to_string(),
+            game_version: "1.21.1".to_string(),
+            mod_loader: acl_core::ModLoader::Vanilla,
+            mod_loader_version: None,
+            game_dir: std::path::PathBuf::from("/mock/game"),
+            launcher_logs_dir: std::path::PathBuf::from("/mock/logs"),
+            spawn_time: std::time::UNIX_EPOCH,
+            pid: Some(42),
+            java_version: "21.0.1".to_string(),
+            max_memory_mb: 4096,
+            exit_reason: ExitReason::Code(1),
+        };
+        let crashed = HomeOutput::GameCrashed(Box::new(crash_ctx.clone()));
+        let crashed_dbg = format!("{crashed:?}");
+        assert!(crashed_dbg.starts_with("GameCrashed("));
+        assert!(crashed_dbg.contains("inst_1"));
+
+        let cmd_crashed = HomeCmdOutput::GameCrashed(Box::new(crash_ctx));
+        assert!(format!("{cmd_crashed:?}").starts_with("GameCrashed("));
+
+        let wait_failed = HomeCmdOutput::GameWaitFailed {
+            id: "inst_1".to_string(),
+            name: "Test Instance".to_string(),
+            error: "waitpid failed".to_string(),
+        };
+        assert_eq!(
+            format!("{wait_failed:?}"),
+            "GameWaitFailed { id: \"inst_1\", name: \"Test Instance\", error: \"waitpid failed\" }"
+        );
     }
 
     #[test]
