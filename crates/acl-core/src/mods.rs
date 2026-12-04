@@ -365,7 +365,7 @@ pub fn import_mods<P: AsRef<Path>>(mods_dir: &Path, sources: &[P]) -> BatchModRe
 
         // If the user picked a file already inside mods_dir, treat as skipped instead of error.
         if let Some(name) = source.file_name().and_then(|n| n.to_str())
-            && is_safe_filename(name)
+            && ModName::parse(name).is_some()
             && let (Ok(src_canon), Ok(dst_canon)) = (
                 fs::canonicalize(source),
                 fs::canonicalize(mods_dir.join(name)),
