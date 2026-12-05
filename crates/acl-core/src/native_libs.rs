@@ -239,7 +239,12 @@ impl SystemNativeLibs {
     }
 
     /// Apply JVM arguments, override LWJGL 3 native libraries, and skip already overridden arguments.
-    pub fn apply_jvm_args(&self, metadata: &VersionMetadata, jvm_args: &mut Vec<String>) {
+    pub fn apply_jvm_args(
+        &self,
+        metadata: &VersionMetadata,
+        jvm_args: &mut Vec<String>,
+    ) -> Vec<NativeLibKind> {
+        let mut applied = Vec::new();
         let active_libs = metadata.active_libraries();
 
         for (&kind, path) in &self.libs {
@@ -262,7 +267,9 @@ impl SystemNativeLibs {
             }
 
             jvm_args.push(format!("{prefix}{}", path.display()));
+            applied.push(kind);
         }
+        applied
     }
 
     /// Replace legacy LWJGL 2 libraries with system libraries (applies to older versions only).

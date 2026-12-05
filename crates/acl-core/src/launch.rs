@@ -337,12 +337,9 @@ impl LaunchCommand {
         let mut using_system_glfw = false;
         if Self::should_use_system_native_libs(instance, global_config) {
             let libs = SystemNativeLibs::detect(java.info.is_64bit);
-            libs.apply_jvm_args(metadata, &mut jvm_args);
-            using_system_glfw = libs.get(NativeLibKind::Glfw).is_some()
-                && metadata
-                    .active_libraries()
-                    .iter()
-                    .any(|lib| lib.name.starts_with(NativeLibKind::Glfw.maven_prefix()));
+            let applied = libs.apply_jvm_args(metadata, &mut jvm_args);
+            using_system_glfw =
+                libs.get(NativeLibKind::Glfw).is_some() && applied.contains(&NativeLibKind::Glfw);
         }
 
         // Command-line arguments for the game.
@@ -371,20 +368,22 @@ impl LaunchCommand {
             global_config.use_discrete_gpu
         };
 
+        let is_wayland = is_wayland_session();
+
         let mut env_vars = if use_discrete_gpu {
             Self::resolve_env_vars(
                 instance,
                 global_config,
-                is_wayland_session(),
+                is_wayland,
                 Some(&DiscreteGpuEnv::detect()),
             )
         } else {
-            Self::resolve_env_vars(instance, global_config, is_wayland_session(), None)
+            Self::resolve_env_vars(instance, global_config, is_wayland, None)
         };
 
         // GLFW 3.4 defaults to Wayland, which breaks glfwSetWindowIcon() on pre-26.3 Minecraft (error 65548).
         // Force X11/XWayland unless the user explicitly configured these env vars.
-        if using_system_glfw && std::env::var_os("DISPLAY").is_some() {
+        if using_system_glfw && is_wayland && std::env::var_os("DISPLAY").is_some() {
             env_vars
                 .entry("XDG_SESSION_TYPE".to_string())
                 .or_insert_with(|| "x11".to_string());
