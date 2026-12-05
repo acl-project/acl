@@ -73,25 +73,18 @@ pub enum NativeLibKind {
     Glfw,
     OpenAl,
     FreeType,
-    Jemalloc,
     Sdl3,
+    // Do not replace jemalloc; musl should use the system allocator directly, as the distro-compiled jemalloc is incompatible with LWJGL.
 }
 
 impl NativeLibKind {
-    pub const ALL: &[Self] = &[
-        Self::Glfw,
-        Self::OpenAl,
-        Self::FreeType,
-        Self::Jemalloc,
-        Self::Sdl3,
-    ];
+    pub const ALL: &[Self] = &[Self::Glfw, Self::OpenAl, Self::FreeType, Self::Sdl3];
 
     pub const fn name(self) -> &'static str {
         match self {
             Self::Glfw => "GLFW",
             Self::OpenAl => "OpenAL",
             Self::FreeType => "FreeType",
-            Self::Jemalloc => "jemalloc",
             Self::Sdl3 => "SDL3",
         }
     }
@@ -101,7 +94,6 @@ impl NativeLibKind {
             Self::Glfw => "org.lwjgl.glfw.libname",
             Self::OpenAl => "org.lwjgl.openal.libname",
             Self::FreeType => "org.lwjgl.freetype.libname",
-            Self::Jemalloc => "org.lwjgl.system.jemalloc.libname",
             Self::Sdl3 => "org.lwjgl.sdl.libname",
         }
     }
@@ -111,7 +103,6 @@ impl NativeLibKind {
             Self::Glfw => &["libglfw.so.3", "libglfw.so"],
             Self::OpenAl => &["libopenal.so.1", "libopenal.so"],
             Self::FreeType => &["libfreetype.so.6", "libfreetype.so"],
-            Self::Jemalloc => &["libjemalloc.so.2", "libjemalloc.so"],
             Self::Sdl3 => &["libSDL3.so.0", "libSDL3.so"],
         }
     }
@@ -120,7 +111,6 @@ impl NativeLibKind {
             Self::Glfw => "org.lwjgl:lwjgl-glfw:",
             Self::OpenAl => "org.lwjgl:lwjgl-openal:",
             Self::FreeType => "org.lwjgl:lwjgl-freetype:",
-            Self::Jemalloc => "org.lwjgl:lwjgl-jemalloc:",
             Self::Sdl3 => "org.lwjgl:lwjgl-sdl:",
         }
     }
