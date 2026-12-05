@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// SPDX-FileCopyrightText: 2026 The Craft Port Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use std::path::PathBuf;
 use std::process::Command;
 use std::{env, fs};
@@ -15,7 +18,7 @@ fn main() {
     }
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR not set"));
-    let target = out_dir.join("acl.gresource");
+    let target = out_dir.join("craft-port.gresource");
 
     let status = Command::new("glib-compile-resources")
         .arg("--sourcedir=../../assets/icons")

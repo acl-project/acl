@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// SPDX-FileCopyrightText: 2026 The Craft Port Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 pub mod arch;
 pub mod download;
 pub mod fs;

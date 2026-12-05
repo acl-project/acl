@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// SPDX-FileCopyrightText: 2026 The Craft Port Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use std::{
     collections::BTreeMap,
     fs::{self},
@@ -25,7 +28,7 @@ use crate::{
     system::memory_info,
 };
 
-const LAUNCHER_NAME: &str = "ACL";
+const LAUNCHER_NAME: &str = "Craft Port";
 const LAUNCHER_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn is_wayland_session() -> bool {

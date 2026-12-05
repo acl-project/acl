@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// SPDX-FileCopyrightText: 2026 The Craft Port Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use std::{path::PathBuf, str::FromStr, sync::Arc, time::Duration};
 
 use crate::{
@@ -50,9 +53,9 @@ use acl_core::{
 use tracing::{error, warn};
 
 const USER_AGENT: &str = concat!(
-    "Mozilla/5.0 (X11; Linux x86_64) AdwaitaCraftLauncher/",
+    "Mozilla/5.0 (X11; Linux x86_64) Craftport/",
     env!("CARGO_PKG_VERSION"),
-    " (+https://github.com/acl-project/acl)"
+    " (+https://github.com/craftportapp/craft-port)"
 );
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -244,7 +247,7 @@ impl SimpleComponent for AppModel {
     view! {
         #[root]
         adw::ApplicationWindow {
-            set_title: Some("Adwaita Craft Launcher"),
+            set_title: Some("Craft Port"),
             set_default_width: 860,
             set_default_height: 540,
 
@@ -287,7 +290,7 @@ impl SimpleComponent for AppModel {
                         #[wrap(Some)]
                         set_sidebar = &adw::NavigationPage {
 
-                            set_title: "ACL",
+                            set_title: "Craft Port",
 
                             #[wrap(Some)]
                             set_child = &adw::ToolbarView {

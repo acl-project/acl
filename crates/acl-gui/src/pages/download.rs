@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// SPDX-FileCopyrightText: 2026 The Craft Port Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::Arc;
@@ -207,7 +210,7 @@ impl SimpleComponent for DownloadPage {
                         add_titled_with_icon: (model.mod_page.widget(), Some(NavPage::Mod.as_str()), &NavPage::Mod.title(), "application-x-addon-symbolic"),
                         add_titled_with_icon: (model.resource_pack_page.widget(), Some(NavPage::ResourcePack.as_str()), &NavPage::ResourcePack.title(), "applications-graphics-symbolic"),
                         add_titled_with_icon: (model.shader_page.widget(), Some(NavPage::Shader.as_str()), &NavPage::Shader.title(), "weather-clear-symbolic"),
-                        add_titled_with_icon: (model.java_page.widget(), Some(NavPage::Java.as_str()), &NavPage::Java.title(), "acl-java-symbolic"),
+                        add_titled_with_icon: (model.java_page.widget(), Some(NavPage::Java.as_str()), &NavPage::Java.title(), "craftport-java-symbolic"),
 
                         #[watch]
                         set_visible_child_name: model.current_page.as_str(),

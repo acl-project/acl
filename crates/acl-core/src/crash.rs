@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// SPDX-FileCopyrightText: 2026 The Craft Port Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #[cfg(unix)]
 use std::os::unix::process::ExitStatusExt;
 use std::{
@@ -252,7 +255,7 @@ impl CrashContext {
         let total_mem_mib = memory_info().total / (1024 * 1024);
 
         let _ = writeln!(out);
-        let _ = writeln!(out, "Launcher: ACL {}", env!("CARGO_PKG_VERSION"));
+        let _ = writeln!(out, "Launcher: Craft Port {}", env!("CARGO_PKG_VERSION"));
         let _ = writeln!(
             out,
             "OS: {} ({})",
@@ -359,9 +362,9 @@ impl CrashContext {
                 add_file_to_zip(&mut zip, name, &hs_err, options)?;
             }
 
-            // Latest launcher log (acl.*.log)
+            // Latest launcher log (craft-port.*.log)
             if let Some(launcher_log) = find_latest_file(&self.launcher_logs_dir, None, |name| {
-                name.starts_with("acl.") && name.ends_with(".log")
+                name.starts_with("craft-port.") && name.ends_with(".log")
             }) {
                 add_file_to_zip(&mut zip, "launcher.log", &launcher_log, options)?;
             }

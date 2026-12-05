@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// SPDX-FileCopyrightText: 2026 The Craft Port Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -82,7 +85,7 @@ impl FactoryComponent for AccountRow {
             add_prefix = &gtk::Image {
                 set_pixel_size: 40,
                 set_valign: gtk::Align::Center,
-                set_icon_name: Some("acl-default-avatar"),
+                set_icon_name: Some("craftport-default-avatar"),
                 #[watch]
                 set_visible: self.avatar.is_none(),
             },

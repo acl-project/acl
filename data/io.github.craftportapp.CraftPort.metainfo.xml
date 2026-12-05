@@ -1,26 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-    <id>io.github.acl_project.AdwaitaCraftLauncher</id>
+    <id>io.github.craftportapp.CraftPort</id>
     <metadata_license>CC0-1.0</metadata_license>
     <project_license>GPL-3.0-or-later</project_license>
 
-    <name>Adwaita Craft Launcher</name>
-    <summary>Native GNOME-style Minecraft launcher</summary>
+    <name>Craft Port</name>
+    <summary>Native GNOME Minecraft launcher</summary>
     <summary xml:lang="zh-CN">原生 GNOME 风格的 Minecraft 启动器</summary>
 
-    <developer id="io.github.acl_project">
-        <name>The Adwaita Craft Launcher Authors</name>
+    <developer id="io.github.craftportapp">
+        <name>The Craft Port Authors</name>
     </developer>
 
-    <launchable type="desktop-id">io.github.acl_project.AdwaitaCraftLauncher.desktop</launchable>
+    <launchable type="desktop-id">io.github.craftportapp.CraftPort.desktop</launchable>
 
     <provides>
-        <binary>adwaita-craft-launcher</binary>
+        <binary>craft-port</binary>
     </provides>
 
     <description>
         <p>
-            Adwaita Craft Launcher (ACL) is a native GNOME-style Minecraft launcher built with GTK 4, libadwaita, and Relm4.
+            Craft Port is a native GNOME Minecraft launcher built with GTK 4, libadwaita, and Relm4.
         </p>
         <ul>
             <li>100% non-blocking downloads and installations managed in the built-in Tasks view</li>
@@ -36,26 +36,26 @@
         </p>
     </description>
 
-    <url type="homepage">https://github.com/acl-project/acl</url>
-    <url type="bugtracker">https://github.com/acl-project/acl/issues</url>
-    <url type="vcs-browser">https://github.com/acl-project/acl</url>
+    <url type="homepage">https://github.com/craftportapp/craft-port</url>
+    <url type="bugtracker">https://github.com/craftportapp/craft-port/issues</url>
+    <url type="vcs-browser">https://github.com/craftportapp/craft-port</url>
 
     <screenshots>
         <screenshot type="default">
             <caption>Home page in light mode</caption>
-            <image width="2512" height="1523">https://raw.githubusercontent.com/acl-project/acl/main/docs/screenshots/home-light.png</image>
+            <image width="2512" height="1523">https://raw.githubusercontent.com/craftportapp/craft-port/main/docs/screenshots/home-light.png</image>
         </screenshot>
         <screenshot environment="gnome:dark">
             <caption>Home page in dark mode</caption>
-            <image width="2512" height="1523">https://raw.githubusercontent.com/acl-project/acl/main/docs/screenshots/home-dark.png</image>
+            <image width="2512" height="1523">https://raw.githubusercontent.com/craftportapp/craft-port/main/docs/screenshots/home-dark.png</image>
         </screenshot>
         <screenshot>
             <caption>Download Center browsing Modrinth and CurseForge</caption>
-            <image width="2512" height="1523">https://raw.githubusercontent.com/acl-project/acl/main/docs/screenshots/download.png</image>
+            <image width="2512" height="1523">https://raw.githubusercontent.com/craftportapp/craft-port/main/docs/screenshots/download.png</image>
         </screenshot>
         <screenshot>
             <caption>Isolated instance management</caption>
-            <image width="2512" height="1523">https://raw.githubusercontent.com/acl-project/acl/main/docs/screenshots/instances.png</image>
+            <image width="2512" height="1523">https://raw.githubusercontent.com/craftportapp/craft-port/main/docs/screenshots/instances.png</image>
         </screenshot>
     </screenshots>
 
@@ -93,7 +93,7 @@
         </release>
         <release version="0.1.0" date="2026-12-01">
             <description>
-                <p>Initial preview release of Adwaita Craft Launcher.</p>
+                <p>Initial preview release of Craft Port.</p>
             </description>
         </release>
     </releases>

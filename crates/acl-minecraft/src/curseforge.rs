@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// SPDX-FileCopyrightText: 2026 The Craft Port Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use std::{path::Path, time::Duration};
 
 use parking_lot::RwLock;
@@ -17,7 +20,7 @@ pub const MINECRAFT_GAME_ID: u32 = 432;
 pub const DEFAULT_SEARCH_TTL: Duration = Duration::from_secs(900);
 pub const CURSEFORGE_API_KEY: Option<&'static str> = option_env!("CURSEFORGE_API_KEY");
 
-const CF_KEYRING_LABEL: &str = "Adwaita Craft Launcher (CurseForge API Key)";
+const CF_KEYRING_LABEL: &str = "Craft Port (CurseForge API Key)";
 const CF_KEYRING_ATTR_KEY: &str = "kind";
 const CF_KEYRING_ATTR_VAL: &str = "curseforge-api-key";
 

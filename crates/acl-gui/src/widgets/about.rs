@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// SPDX-FileCopyrightText: 2026 The Craft Port Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use acl_common::platform::is_flatpak;
 use acl_core::{LauncherDirs, system::memory_info};
 use adw::prelude::*;
@@ -10,20 +13,20 @@ use crate::{APP_ID, t};
 
 pub fn show_about_dialog(parent: &impl IsA<gtk::Widget>, dirs: &LauncherDirs) {
     let dialog = adw::AboutDialog::builder()
-        .application_name("Adwaita Craft Launcher")
+        .application_name("Craft Port")
         .application_icon(APP_ID)
-        .developer_name("The Adwaita Craft Launcher Authors")
+        .developer_name("The Craft Port Authors")
         .version(env!("CARGO_PKG_VERSION"))
         .comments(t!(
             "about-comments",
             "A native GNOME-style Minecraft launcher built with GTK4, libadwaita, and Relm4."
         ))
-        .website("https://github.com/acl-project/acl")
-        .issue_url("https://github.com/acl-project/acl/issues")
-        .copyright("© 2026 The Adwaita Craft Launcher Authors")
+        .website("https://github.com/craftportapp/craft-port")
+        .issue_url("https://github.com/craftportapp/craft-port/issues")
+        .copyright("© 2026 The Craft Port Authors Authors")
         .license_type(gtk::License::Gpl30)
         .debug_info(build_debug_info(dirs))
-        .debug_info_filename("acl-debug-info.txt")
+        .debug_info_filename("craft-port-debug-info.txt")
         .developers([
             "zhenyan121 https://github.com/zhenyan121",
             &t!(
@@ -76,7 +79,7 @@ fn build_debug_info(dirs: &LauncherDirs) -> String {
     let total_mem_mb = memory_info().total / (1024 * 1024);
 
     format!(
-        "ACL: {}\n\
+        "Craft Port: {}\n\
              OS: {} ({})\n\
              Flatpak: {}\n\
              Session: {}\n\

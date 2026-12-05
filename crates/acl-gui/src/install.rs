@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// SPDX-FileCopyrightText: 2026 The Craft Port Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use std::{path::PathBuf, sync::Arc};
 
 use acl_common::{
@@ -137,7 +140,7 @@ async fn install_forge(
         let url = download_source.rewrite_url(&raw_url);
 
         let temp_dir = std::env::temp_dir().join(format!(
-            "acl-{}-{}",
+            "craft-port-{}-{}",
             loader.label().to_ascii_lowercase(),
             id
         ));
@@ -394,7 +397,7 @@ fn finalize_install(
     instance: &Instance,
     instance_mgr: &Arc<SharedState<InstanceManager>>,
 ) -> Result<(), String> {
-    // Successfully installed, write aclcfg.toml and refresh the list
+    // Successfully installed, write craftport.toml and refresh the list
     instance.save_config().map_err(|e| e.to_i18n())?;
     instance.clear_installing().map_err(|e| e.to_i18n())?;
     guard.completed = true;
@@ -477,7 +480,7 @@ async fn prepare_modpack_source(
                 .start_stage(env.task_id, STAGE_DOWNLOAD_MODPACK);
 
             // Wrap immediately so any subsequent download/parse failure or cancellation cleans up temp_dir.
-            let prefix = format!("acl-modpack-{instance_id}");
+            let prefix = format!("craft-port-modpack-{instance_id}");
             let guard = TempDirGuard::create_in_temp(&prefix).map_err(|source| {
                 acl_minecraft::MinecraftError::Io {
                     path: PathBuf::from(prefix),
@@ -905,8 +908,9 @@ pub fn spawn_java_install(
                 .join(version.major().to_string());
 
             task_mgr.start_stage(task_id, STAGE_DOWNLOAD);
-            let temp = TempDirGuard::create_in_temp(&format!("acl-java-{}", version.major()))
-                .map_err(|e| e.to_string())?;
+            let temp =
+                TempDirGuard::create_in_temp(&format!("craft-port-java-{}", version.major()))
+                    .map_err(|e| e.to_string())?;
             let archive_path = temp.path().join("runtime.tar.gz");
             let reporter = task_mgr.stage_reporter(task_id, STAGE_DOWNLOAD);
 

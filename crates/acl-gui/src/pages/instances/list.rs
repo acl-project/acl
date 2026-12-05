@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// SPDX-FileCopyrightText: 2026 The Craft Port Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use std::sync::Arc;
 
 use acl_core::{Instance, LauncherConfig, ModLoader, manager::InstanceManager};
@@ -41,15 +44,15 @@ impl InstanceRow {
 
     fn icon(&self) -> &'static str {
         match self.instance.config.mod_loader {
-            ModLoader::Fabric => "acl-fabric",
-            ModLoader::Forge => "acl-forge",
-            ModLoader::NeoForge => "acl-neoforge",
-            ModLoader::Quilt => "acl-quilt",
+            ModLoader::Fabric => "craftport-fabric",
+            ModLoader::Forge => "craftport-forge",
+            ModLoader::NeoForge => "craftport-neoforge",
+            ModLoader::Quilt => "craftport-quilt",
             ModLoader::Vanilla => match self.instance.config.version_type {
                 Some(VersionType::OldAlpha)
                 | Some(VersionType::OldBeta)
-                | Some(VersionType::Snapshot) => "acl-dirt",
-                Some(VersionType::Release) | None => "acl-grass-block",
+                | Some(VersionType::Snapshot) => "craftport-dirt",
+                Some(VersionType::Release) | None => "craftport-grass-block",
             },
         }
     }
@@ -349,30 +352,33 @@ mod tests {
     fn test_instance_row_icon_vanilla_version_types() {
         assert_eq!(
             make_row(ModLoader::Vanilla, Some(VersionType::Release)).icon(),
-            "acl-grass-block"
+            "craftport-grass-block"
         );
-        assert_eq!(make_row(ModLoader::Vanilla, None).icon(), "acl-grass-block");
+        assert_eq!(
+            make_row(ModLoader::Vanilla, None).icon(),
+            "craftport-grass-block"
+        );
         assert_eq!(
             make_row(ModLoader::Vanilla, Some(VersionType::Snapshot)).icon(),
-            "acl-dirt"
+            "craftport-dirt"
         );
         assert_eq!(
             make_row(ModLoader::Vanilla, Some(VersionType::OldBeta)).icon(),
-            "acl-dirt"
+            "craftport-dirt"
         );
         assert_eq!(
             make_row(ModLoader::Vanilla, Some(VersionType::OldAlpha)).icon(),
-            "acl-dirt"
+            "craftport-dirt"
         );
     }
 
     #[test]
     fn test_instance_row_icon_mod_loaders_take_precedence() {
         let loaders = [
-            (ModLoader::Fabric, "acl-fabric"),
-            (ModLoader::Forge, "acl-forge"),
-            (ModLoader::NeoForge, "acl-neoforge"),
-            (ModLoader::Quilt, "acl-quilt"),
+            (ModLoader::Fabric, "craftport-fabric"),
+            (ModLoader::Forge, "craftport-forge"),
+            (ModLoader::NeoForge, "craftport-neoforge"),
+            (ModLoader::Quilt, "craftport-quilt"),
         ];
         let version_types = [
             None,

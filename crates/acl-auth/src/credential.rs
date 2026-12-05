@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// SPDX-FileCopyrightText: 2026 The Craft Port Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use acl_common::keyring;
 use uuid::Uuid;
 
@@ -18,7 +21,7 @@ impl CredentialStore {
         // the appropriate MIME type so the JSON remains human-readable in tools like Seahorse
         // instead of appearing as an opaque binary blob.
         let payload = serde_json::to_string(tokens)?;
-        let label = format!("Adwaita Craft Launcher ({uuid})");
+        let label = format!("Craft Port ({uuid})");
         keyring::set_secret(&label, Self::ATTR_KEY, &uuid.to_string(), &payload).await?;
 
         Ok(())

@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// SPDX-FileCopyrightText: 2026 The Craft Port Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use std::{
     collections::BTreeMap,
     fs::{self, File},
@@ -19,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use tracing::{error, info, warn};
 use walkdir::WalkDir;
 
-const CONFIG_NAME: &str = "aclcfg.toml";
+const CONFIG_NAME: &str = "craftport.toml";
 const ABNORMAL_MARK: &str = ".abnormal";
 pub const INSTALL_MARK: &str = ".installing";
 pub const FORBIDDEN_CHARS: &[char] = &['/', '\\', '<', '>', ':', '"', '|', '?', '*', '\0'];

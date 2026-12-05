@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// SPDX-FileCopyrightText: 2026 The Craft Port Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 pub mod app;
 pub mod i18n;
 pub mod i18n_errors_gen;
@@ -25,7 +28,7 @@ use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberI
 
 use crate::app::AppModel;
 
-pub const APP_ID: &str = "io.github.acl_project.AdwaitaCraftLauncher";
+pub const APP_ID: &str = "io.github.craftportapp.CraftPort";
 
 fn init_logging(logs_dir: &Path) -> Option<WorkerGuard> {
     let mut filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
@@ -44,7 +47,7 @@ fn init_logging(logs_dir: &Path) -> Option<WorkerGuard> {
         .and_then(|()| {
             RollingFileAppender::builder()
                 .rotation(Rotation::DAILY)
-                .filename_prefix("acl")
+                .filename_prefix("craft-port")
                 .filename_suffix("log")
                 .max_log_files(7)
                 .build(logs_dir)
@@ -73,8 +76,10 @@ fn init_logging(logs_dir: &Path) -> Option<WorkerGuard> {
 }
 
 fn register_icons() {
-    let bytes =
-        gtk::glib::Bytes::from_static(include_bytes!(concat!(env!("OUT_DIR"), "/acl.gresource")));
+    let bytes = gtk::glib::Bytes::from_static(include_bytes!(concat!(
+        env!("OUT_DIR"),
+        "/craft-port.gresource"
+    )));
     match gtk::gio::Resource::from_data(&bytes) {
         Ok(resource) => gtk::gio::resources_register(&resource),
         Err(err) => {
@@ -85,7 +90,7 @@ fn register_icons() {
 
     if let Some(display) = gtk::gdk::Display::default() {
         gtk::IconTheme::for_display(&display)
-            .add_resource_path("/io/github/acl_project/AdwaitaCraftLauncher/icons");
+            .add_resource_path("/io/github/craftportapp/CraftPort/icons");
     }
 }
 
@@ -101,7 +106,7 @@ fn main() -> ExitCode {
     // Retain the guard for the entire lifetime of the program; do not bind to `_`.
     let _log_guard = init_logging(&dirs.logs_dir());
 
-    info!("Starting Adwaita Craft Launcher");
+    info!("Starting Craft Port");
 
     if let Err(err) = adw::init() {
         error!("Failed to initialize libadwaita: {err}");

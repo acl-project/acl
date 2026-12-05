@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// SPDX-FileCopyrightText: 2026 The Craft Port Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use crate::{i18n::LocalizeError, t};
 use acl_core::crash::{CrashContext, ExitReason};
 use adw::prelude::*;
@@ -35,7 +38,7 @@ fn build_export_filename(instance_id: &str) -> String {
         .map(|s| s.to_string())
         .unwrap_or_else(|| "latest".to_string());
 
-    format!("acl-crash-{instance_id}-{timestamp}.zip")
+    format!("craft-port-crash-{instance_id}-{timestamp}.zip")
 }
 
 fn build_description(ctx: &CrashContext) -> String {

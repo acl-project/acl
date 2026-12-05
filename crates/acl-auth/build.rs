@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// SPDX-FileCopyrightText: 2026 The Craft Port Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Public Microsoft Azure OAuth2 (PKCE) client ID.
 // Forking this project? Please register your own Azure application and request
 // Minecraft API access instead of reusing this ID, or override it via `CLIENT_ID`:

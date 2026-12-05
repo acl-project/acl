@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Adwaita Craft Launcher Authors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+// SPDX-FileCopyrightText: 2026 The Craft Port Authors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -23,7 +26,7 @@ pub struct LauncherDirs {
 impl LauncherDirs {
     /// Creates a new `LauncherDirs` using system standard directories.
     pub fn new() -> Result<Self> {
-        let project_dirs = ProjectDirs::from("io.github", "acl_project", "adwaita-craft-launcher")
+        let project_dirs = ProjectDirs::from("io.github", "craftportapp", "craft-port")
             .ok_or(CoreError::ProjectDirsUnavailable)?;
 
         Ok(Self {
