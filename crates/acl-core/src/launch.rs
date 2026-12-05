@@ -1848,4 +1848,64 @@ mod tests {
             b"not a directory"
         );
     }
+
+    #[test]
+    fn test_should_use_system_native_libs_precedence() {
+        let mut instance = mock_instance("native_libs_inst");
+        let mut global = LauncherConfig {
+            use_system_native_libs: false,
+            ..Default::default()
+        };
+        let expected = |enabled: bool| !is_flatpak() && enabled;
+
+        // 1. Default global false with custom_settings = false
+        assert_eq!(
+            LaunchCommand::should_use_system_native_libs(&instance, &global),
+            expected(false)
+        );
+
+        // 2. Global true with custom_settings = false ignores instance Some(false)
+        global.use_system_native_libs = true;
+        instance.config.custom_settings = false;
+        instance.config.use_system_native_libs = Some(false);
+        assert_eq!(
+            LaunchCommand::should_use_system_native_libs(&instance, &global),
+            expected(true)
+        );
+
+        // 3. Global false with custom_settings = false ignores instance Some(true)
+        global.use_system_native_libs = false;
+        instance.config.use_system_native_libs = Some(true);
+        assert_eq!(
+            LaunchCommand::should_use_system_native_libs(&instance, &global),
+            expected(false)
+        );
+
+        // 4. custom_settings = true with None falls back to global setting
+        instance.config.custom_settings = true;
+        instance.config.use_system_native_libs = None;
+        assert_eq!(
+            LaunchCommand::should_use_system_native_libs(&instance, &global),
+            expected(false)
+        );
+        global.use_system_native_libs = true;
+        assert_eq!(
+            LaunchCommand::should_use_system_native_libs(&instance, &global),
+            expected(true)
+        );
+
+        // 5. custom_settings = true with explicit Some(false) / Some(true) overrides global
+        instance.config.use_system_native_libs = Some(false);
+        assert_eq!(
+            LaunchCommand::should_use_system_native_libs(&instance, &global),
+            expected(false)
+        );
+
+        global.use_system_native_libs = false;
+        instance.config.use_system_native_libs = Some(true);
+        assert_eq!(
+            LaunchCommand::should_use_system_native_libs(&instance, &global),
+            expected(true)
+        );
+    }
 }
