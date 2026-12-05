@@ -370,7 +370,7 @@ impl LaunchCommand {
                 .iter()
                 .any(|arg| arg.starts_with("-Dorg.lwjgl.system.allocator="))
         {
-            jvm_args.push("-Dorg.lwjgl.system.allocator=system".to_string())
+            jvm_args.push("-Dorg.lwjgl.system.allocator=system".to_string());
         }
 
         // Command-line arguments for the game.
