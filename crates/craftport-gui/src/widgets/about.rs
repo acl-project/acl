@@ -16,11 +16,11 @@ pub fn show_about_dialog(parent: &impl IsA<gtk::Widget>, dirs: &LauncherDirs) {
         .version(env!("CARGO_PKG_VERSION"))
         .comments(t!(
             "about-comments",
-            "A native GNOME-style Minecraft launcher built with GTK4, libadwaita, and Relm4."
+            "A native GNOME Minecraft launcher built with GTK 4, libadwaita, and Relm4."
         ))
         .website("https://github.com/craftportapp/craft-port")
         .issue_url("https://github.com/craftportapp/craft-port/issues")
-        .copyright("© 2026 The Craft Port Authors Authors")
+        .copyright("© 2026 The Craft Port Authors")
         .license_type(gtk::License::Gpl30)
         .debug_info(build_debug_info(dirs))
         .debug_info_filename("craft-port-debug-info.txt")

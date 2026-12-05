@@ -5,7 +5,7 @@
 about-ack-frameworks = 基于以下项目构建
 # Source: Services & Mirrors
 about-ack-services = 服务与镜像源
-# Source: A native GNOME-style Minecraft launcher built with GTK4, libadwaita, and Relm4.
+# Source: A native GNOME Minecraft launcher built with GTK 4, libadwaita, and Relm4.
 about-comments = 基于 GTK4、libadwaita 和 Relm4 构建的原生 GNOME 风格 Minecraft 启动器。
 # Source: rustc Borrow Checker (Strict Code Reviewer)
 about-dev-borrow-checker = rustc 借用检查器（铁面代码审查员）

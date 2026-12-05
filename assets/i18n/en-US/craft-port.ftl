@@ -3,7 +3,7 @@
 
 about-ack-frameworks = Built With
 about-ack-services = Services & Mirrors
-about-comments = A native GNOME-style Minecraft launcher built with GTK4, libadwaita, and Relm4.
+about-comments = A native GNOME Minecraft launcher built with GTK 4, libadwaita, and Relm4.
 about-dev-borrow-checker = rustc Borrow Checker (Strict Code Reviewer)
 about-dev-cargo-clippy = Cargo & Clippy (Unpaid Interns)
 about-dev-hairline = My Hairline (Left the chat)

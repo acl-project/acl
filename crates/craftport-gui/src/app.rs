@@ -50,7 +50,7 @@ use craftport_core::{
 use tracing::{error, warn};
 
 const USER_AGENT: &str = concat!(
-    "Mozilla/5.0 (X11; Linux x86_64) Craftport/",
+    "Mozilla/5.0 (X11; Linux x86_64) CraftPort/",
     env!("CARGO_PKG_VERSION"),
     " (+https://github.com/craftportapp/craft-port)"
 );
