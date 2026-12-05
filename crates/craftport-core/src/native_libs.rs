@@ -10,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use craftport_common::arch::Arch;
+use craftport_common::{arch::Arch, platform::Libc};
 use craftport_minecraft::VersionMetadata;
 use tracing::{debug, info, warn};
 
@@ -23,6 +23,8 @@ const EM_386: u16 = 3;
 const EM_ARM: u16 = 40;
 const EM_X86_64: u16 = 62;
 const EM_AARCH64: u16 = 183;
+
+const GCOMPAT_CANDIDATES: &[&str] = &["libgcompat.so.0", "libgcompat.so"];
 
 /// Directly inspect the 20-byte ELF header to determine if it is compatible.
 fn is_compatible_elf_so(path: &Path, arch: Option<Arch>, is_64bit: bool) -> bool {
@@ -139,18 +141,23 @@ pub fn build_search_dirs(
     }
 
     // multiarch (Debian / Ubuntu)
-    let multiarch_dirs: &[&str] = match (arch, is_64bit) {
-        (Some(Arch::X64), true) => &["/usr/lib/x86_64-linux-gnu", "/lib/x86_64-linux-gnu"],
-        (Some(Arch::X64), false) => &["/usr/lib/i386-linux-gnu", "/lib/i386-linux-gnu"],
-        (Some(Arch::Aarch64), true) => &["/usr/lib/aarch64-linux-gnu", "/lib/aarch64-linux-gnu"],
-        (Some(Arch::Aarch64), false) => {
-            &["/usr/lib/arm-linux-gnueabihf", "/lib/arm-linux-gnueabihf"]
-        }
-        (None, _) => &[],
-    };
+    // Prevent glibc pollution under musl
+    if !Libc::current().is_musl() {
+        let multiarch_dirs: &[&str] = match (arch, is_64bit) {
+            (Some(Arch::X64), true) => &["/usr/lib/x86_64-linux-gnu", "/lib/x86_64-linux-gnu"],
+            (Some(Arch::X64), false) => &["/usr/lib/i386-linux-gnu", "/lib/i386-linux-gnu"],
+            (Some(Arch::Aarch64), true) => {
+                &["/usr/lib/aarch64-linux-gnu", "/lib/aarch64-linux-gnu"]
+            }
+            (Some(Arch::Aarch64), false) => {
+                &["/usr/lib/arm-linux-gnueabihf", "/lib/arm-linux-gnueabihf"]
+            }
+            (None, _) => &[],
+        };
 
-    for dir in multiarch_dirs {
-        push_unique(PathBuf::from(dir));
+        for dir in multiarch_dirs {
+            push_unique(PathBuf::from(dir));
+        }
     }
 
     // Fedora / openSUSE / Arch / Alpine / Void / Gentoo etc.
@@ -194,15 +201,24 @@ pub struct SystemNativeLibs {
     libs: BTreeMap<NativeLibKind, PathBuf>,
 }
 
+fn find_candidates_in_dirs(
+    candidates: &[&str],
+    dirs: &[PathBuf],
+    arch: Option<Arch>,
+    is_64bit: bool,
+) -> Option<PathBuf> {
+    dirs.iter()
+        .flat_map(|dir| candidates.iter().map(move |name| dir.join(name)))
+        .find(|path| path.is_file() && is_compatible_elf_so(path, arch, is_64bit))
+}
+
 fn find_in_dirs(
     kind: NativeLibKind,
     dirs: &[PathBuf],
     arch: Option<Arch>,
     is_64bit: bool,
 ) -> Option<PathBuf> {
-    dirs.iter()
-        .flat_map(|dir| kind.candidates().iter().map(move |name| dir.join(name)))
-        .find(|path| path.is_file() && is_compatible_elf_so(path, arch, is_64bit))
+    find_candidates_in_dirs(kind.candidates(), dirs, arch, is_64bit)
 }
 
 impl SystemNativeLibs {
@@ -218,10 +234,14 @@ impl SystemNativeLibs {
                 );
                 libs.insert(*lib, path);
             } else {
-                debug!(
-                    "System {} library not found; falling back to bundled library",
-                    lib.name()
-                );
+                if Libc::current().is_musl() {
+                    warn!("System {} library not found", lib.name());
+                } else {
+                    debug!(
+                        "System {} library not found; falling back to bundled library",
+                        lib.name()
+                    );
+                }
             }
         }
 
@@ -232,6 +252,26 @@ impl SystemNativeLibs {
         let dirs = library_search_dirs(is_64bit);
 
         Self::detect_in_dirs(&dirs, Arch::current(), is_64bit)
+    }
+
+    pub fn detect_gcompat_in_dirs(
+        dirs: &[PathBuf],
+        arch: Option<Arch>,
+        is_64bit: bool,
+    ) -> Option<PathBuf> {
+        let found = find_candidates_in_dirs(GCOMPAT_CANDIDATES, dirs, arch, is_64bit);
+
+        match &found {
+            Some(path) => info!("Detected system gcompat library at {}", path.display()),
+            None => warn!("System gcompat library not found"),
+        }
+
+        found
+    }
+
+    pub fn detect_gcompat(is_64bit: bool) -> Option<PathBuf> {
+        let dirs = library_search_dirs(is_64bit);
+        Self::detect_gcompat_in_dirs(&dirs, Arch::current(), is_64bit)
     }
 
     pub fn get(&self, kind: NativeLibKind) -> Option<&PathBuf> {

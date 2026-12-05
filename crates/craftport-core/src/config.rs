@@ -7,7 +7,11 @@ use std::{
     path::Path,
 };
 
-use craftport_common::{Language, region::is_mainland_china};
+use craftport_common::{
+    Language,
+    platform::{Libc, is_flatpak},
+    region::is_mainland_china,
+};
 use craftport_minecraft::mirror::DownloadSource;
 use serde::{Deserialize, Serialize};
 use tracing::{info, warn};
@@ -90,6 +94,8 @@ impl LauncherConfig {
             DownloadSource::Official
         };
 
+        let is_musl = Libc::current() == Libc::Musl;
+
         let threads = match std::thread::available_parallelism() {
             Ok(count) => count.get(),
             Err(err) => {
@@ -118,8 +124,8 @@ impl LauncherConfig {
             fullscreen: false,
             auto_game_language: true,
             auto_memory: true,
-            use_system_native_libs: false,
-            use_system_allocator: false,
+            use_system_native_libs: is_musl && !is_flatpak(),
+            use_system_allocator: is_musl,
         }
     }
 

@@ -18,6 +18,16 @@ impl Libc {
             Self::Glibc
         }
     }
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Glibc => "glibc",
+            Self::Musl => "musl",
+        }
+    }
+
+    pub fn is_musl(self) -> bool {
+        matches!(self, Libc::Musl)
+    }
 }
 
 pub fn is_flatpak() -> bool {

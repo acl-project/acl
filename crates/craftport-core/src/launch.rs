@@ -12,7 +12,7 @@ use std::{
 use craftport_auth::{Account, AccountType};
 use craftport_common::{
     lwjgl::{LwjglMajor, detect_lwjgl_major},
-    platform::is_flatpak,
+    platform::{Libc, is_flatpak},
 };
 use craftport_minecraft::{VersionMetadata, VersionType};
 use tracing::{debug, info, warn};
@@ -300,6 +300,69 @@ impl LaunchCommand {
         (min_mem, max_mem)
     }
 
+    fn has_gcompat_preload_entry(raw: &str) -> bool {
+        raw.split(|c: char| c == ':' || c.is_ascii_whitespace())
+            .filter(|entry| !entry.is_empty())
+            .any(|entry| {
+                Path::new(entry)
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| {
+                        name == "libgcompat.so" || name.starts_with("libgcompat.so.")
+                    })
+            })
+    }
+
+    fn inject_gcompat_preload(
+        env_vars: &mut BTreeMap<String, String>,
+        inherited_ld_preload: Option<&str>,
+        gcompat_path: &Path,
+    ) {
+        let gcompat = gcompat_path.to_string_lossy();
+
+        if let Some(user_val) = env_vars.get("LD_PRELOAD") {
+            // Explicitly cleared by the user; treat as disabling preloading and respect user configuration
+            if user_val.trim().is_empty() {
+                debug!(
+                    "Skipping gcompat LD_PRELOAD injection because user set LD_PRELOAD to empty"
+                );
+                return;
+            }
+            if Self::has_gcompat_preload_entry(user_val) {
+                debug!(
+                    "Skipping gcompat LD_PRELOAD injection because gcompat is already configured"
+                );
+                return;
+            }
+
+            let trimmed = user_val.trim_end_matches(|c: char| c == ':' || c.is_ascii_whitespace());
+            let merged = if trimmed.is_empty() {
+                gcompat.into_owned()
+            } else {
+                format!("{trimmed}:{gcompat}")
+            };
+
+            env_vars.insert("LD_PRELOAD".to_string(), merged);
+            return;
+        }
+
+        // User did not specify LD_PRELOAD in config, so preserve the value inherited from the parent process
+        if let Some(inherited) = inherited_ld_preload {
+            if Self::has_gcompat_preload_entry(inherited) {
+                // Child process automatically inherits the parent environment; no need to write to env_vars
+                return;
+            }
+            let trimmed = inherited.trim_matches(|c: char| c == ':' || c.is_ascii_whitespace());
+            if !trimmed.is_empty() {
+                env_vars.insert("LD_PRELOAD".to_string(), format!("{trimmed}:{gcompat}"));
+                return;
+            }
+        }
+
+        // Neither configured nor inherited; inject directly
+        env_vars.insert("LD_PRELOAD".to_string(), gcompat.into_owned());
+    }
+
     pub fn build(
         instance: &Instance,
         global_config: &LauncherConfig,
@@ -421,6 +484,14 @@ impl LaunchCommand {
             env_vars
                 .entry("WAYLAND_DISPLAY".to_string())
                 .or_insert_with(String::new);
+        }
+
+        if Libc::current().is_musl()
+            && !is_flatpak()
+            && let Some(gcompat) = SystemNativeLibs::detect_gcompat(java.info.is_64bit)
+        {
+            let inherited_ld_preload = std::env::var("LD_PRELOAD").ok();
+            Self::inject_gcompat_preload(&mut env_vars, inherited_ld_preload.as_deref(), &gcompat);
         }
 
         Ok(Self {
