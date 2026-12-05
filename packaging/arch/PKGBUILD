@@ -42,7 +42,7 @@ build() {
     cd "craft-port-$pkgver"
     export RUSTUP_TOOLCHAIN=stable
     export CARGO_TARGET_DIR=target
-    cargo build --frozen --release -p acl-gui
+    cargo build --frozen --release -p craftport-gui
 }
 
 package() {

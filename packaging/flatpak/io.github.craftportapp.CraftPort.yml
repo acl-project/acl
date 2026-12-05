@@ -24,7 +24,7 @@ modules:
   - name: craft-port
     buildsystem: simple
     build-commands:
-      - cargo --offline build --release --locked -p acl-gui
+      - cargo --offline build --release --locked -p craftport-gui
       - install -Dm755 target/release/craft-port /app/bin/craft-port
       - install -Dm644 data/io.github.craftportapp.CraftPort.desktop /app/share/applications/io.github.craftportapp.CraftPort.desktop
       - install -Dm644 data/io.github.craftportapp.CraftPort.metainfo.xml /app/share/metainfo/io.github.craftportapp.CraftPort.metainfo.xml

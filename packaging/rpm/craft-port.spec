@@ -36,7 +36,7 @@ credential storage.
 %autosetup -n craft-port-%{version}
 
 %build
-cargo build --release --locked -p acl-gui
+cargo build --release --locked -p craftport-gui
 
 %install
 install -Dm755 target/release/%{name} %{buildroot}%{_bindir}/%{name}
