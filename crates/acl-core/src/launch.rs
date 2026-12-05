@@ -10,7 +10,10 @@ use std::{
 };
 
 use acl_auth::{Account, AccountType};
-use acl_common::platform::is_flatpak;
+use acl_common::{
+    lwjgl::{LwjglMajor, detect_lwjgl_major},
+    platform::is_flatpak,
+};
 use acl_minecraft::{VersionMetadata, VersionType};
 use tracing::{debug, info, warn};
 
@@ -107,6 +110,20 @@ impl LaunchCommand {
                 .unwrap_or(global_config.use_system_native_libs)
         } else {
             global_config.use_system_native_libs
+        }
+    }
+
+    pub fn should_use_system_allocator(
+        instance: &Instance,
+        global_config: &LauncherConfig,
+    ) -> bool {
+        if instance.config.custom_settings {
+            instance
+                .config
+                .use_system_allocator
+                .unwrap_or(global_config.use_system_allocator)
+        } else {
+            global_config.use_system_allocator
         }
     }
 
@@ -340,6 +357,20 @@ impl LaunchCommand {
             let applied = libs.apply_jvm_args(metadata, &mut jvm_args);
             using_system_glfw =
                 libs.get(NativeLibKind::Glfw).is_some() && applied.contains(&NativeLibKind::Glfw);
+        }
+
+        if Self::should_use_system_allocator(instance, global_config)
+            && detect_lwjgl_major(
+                metadata
+                    .active_libraries()
+                    .iter()
+                    .map(|lib| lib.name.as_str()),
+            ) == Some(LwjglMajor::V3)
+            && !jvm_args
+                .iter()
+                .any(|arg| arg.starts_with("-Dorg.lwjgl.system.allocator="))
+        {
+            jvm_args.push("-Dorg.lwjgl.system.allocator=system".to_string())
         }
 
         // Command-line arguments for the game.

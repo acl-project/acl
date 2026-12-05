@@ -113,6 +113,8 @@ pub struct InstanceConfig {
     pub skip_java_compatibility_check: bool,
     #[serde(default)]
     pub use_system_native_libs: Option<bool>,
+    #[serde(default)]
+    pub use_system_allocator: Option<bool>,
 }
 
 impl InstanceConfig {

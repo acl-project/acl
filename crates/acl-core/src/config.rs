@@ -53,6 +53,8 @@ pub struct LauncherConfig {
     pub auto_memory: bool,
     /// Use system native libraries
     pub use_system_native_libs: bool,
+    /// Uses the system memory allocator.
+    pub use_system_allocator: bool,
 }
 
 impl Default for LauncherConfig {
@@ -74,6 +76,7 @@ impl Default for LauncherConfig {
             auto_game_language: true,
             auto_memory: true,
             use_system_native_libs: false,
+            use_system_allocator: false,
         }
     }
 }
@@ -116,6 +119,7 @@ impl LauncherConfig {
             auto_game_language: true,
             auto_memory: true,
             use_system_native_libs: false,
+            use_system_allocator: false,
         }
     }
 
@@ -282,6 +286,7 @@ mod tests {
                     auto_game_language: !enable_offline,
                     auto_memory: !enable_offline,
                     use_system_native_libs: enable_offline,
+                    use_system_allocator: false,
                 };
 
                 let toml_str = toml::to_string_pretty(&config).expect("failed to serialize config");
