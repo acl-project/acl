@@ -111,6 +111,8 @@ pub struct InstanceConfig {
     /// Skip Java version compatibility checks when selecting a runtime
     #[serde(default)]
     pub skip_java_compatibility_check: bool,
+    #[serde(default)]
+    pub use_system_native_libs: Option<bool>,
 }
 
 impl InstanceConfig {

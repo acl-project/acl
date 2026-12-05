@@ -10,6 +10,7 @@ use std::{
 };
 
 use acl_auth::{Account, AccountType};
+use acl_common::platform::is_flatpak;
 use acl_minecraft::{VersionMetadata, VersionType};
 use tracing::{debug, info, warn};
 
@@ -17,6 +18,7 @@ use crate::{
     CoreError, Instance, LauncherConfig, LauncherDirs, Result,
     gpu::DiscreteGpuEnv,
     java::{JavaInstallation, ManagedJavaVersion},
+    native_libs::SystemNativeLibs,
     system::memory_info,
 };
 
@@ -91,6 +93,23 @@ impl std::fmt::Debug for LaunchCommand {
 }
 
 impl LaunchCommand {
+    pub fn should_use_system_native_libs(
+        instance: &Instance,
+        global_config: &LauncherConfig,
+    ) -> bool {
+        if is_flatpak() {
+            return false;
+        }
+        if instance.config.custom_settings {
+            instance
+                .config
+                .use_system_native_libs
+                .unwrap_or(global_config.use_system_native_libs)
+        } else {
+            global_config.use_system_native_libs
+        }
+    }
+
     fn resolve_env_vars(
         instance: &Instance,
         global_config: &LauncherConfig,
@@ -313,6 +332,12 @@ impl LaunchCommand {
 
         // User-defined JVM arguments.
         jvm_args.extend(instance.config.extra_jvm_args.iter().cloned());
+
+        // System native library parameters
+        if Self::should_use_system_native_libs(instance, global_config) {
+            let libs = SystemNativeLibs::detect(java.info.is_64bit);
+            libs.apply_jvm_args(metadata, &mut jvm_args);
+        }
 
         // Command-line arguments for the game.
         let mut game_args = Self::apply_placeholders(metadata.resolve_game_arguments(), &vars);

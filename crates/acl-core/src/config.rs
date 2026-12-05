@@ -51,6 +51,8 @@ pub struct LauncherConfig {
     pub auto_game_language: bool,
     /// Automatically set the maximum memory for the game
     pub auto_memory: bool,
+    /// Use system native libraries
+    pub use_system_native_libs: bool,
 }
 
 impl Default for LauncherConfig {
@@ -71,6 +73,7 @@ impl Default for LauncherConfig {
             fullscreen: false,
             auto_game_language: true,
             auto_memory: true,
+            use_system_native_libs: false,
         }
     }
 }
@@ -112,6 +115,7 @@ impl LauncherConfig {
             fullscreen: false,
             auto_game_language: true,
             auto_memory: true,
+            use_system_native_libs: false,
         }
     }
 
@@ -276,6 +280,7 @@ mod tests {
                     fullscreen: enable_offline,
                     auto_game_language: !enable_offline,
                     auto_memory: !enable_offline,
+                    use_system_native_libs: false,
                 };
 
                 let toml_str = toml::to_string_pretty(&config).expect("failed to serialize config");

@@ -11,6 +11,7 @@ use std::{
 };
 
 use acl_common::arch::Arch;
+use acl_minecraft::VersionMetadata;
 use tracing::{debug, info, warn};
 
 const ELF_MAGIC: [u8; 4] = *b"\x7fELF";
@@ -112,6 +113,15 @@ impl NativeLibKind {
             Self::FreeType => &["libfreetype.so.6", "libfreetype.so"],
             Self::Jemalloc => &["libjemalloc.so.2", "libjemalloc.so"],
             Self::Sdl3 => &["libSDL3.so.0", "libSDL3.so"],
+        }
+    }
+    pub const fn maven_prefix(self) -> &'static str {
+        match self {
+            Self::Glfw => "org.lwjgl:lwjgl-glfw:",
+            Self::OpenAl => "org.lwjgl:lwjgl-openal:",
+            Self::FreeType => "org.lwjgl:lwjgl-freetype:",
+            Self::Jemalloc => "org.lwjgl:lwjgl-jemalloc:",
+            Self::Sdl3 => "org.lwjgl:lwjgl-sdl:",
         }
     }
 }
@@ -219,8 +229,7 @@ impl SystemNativeLibs {
                 libs.insert(*lib, path);
             } else {
                 debug!(
-                    "System {} library not found; falling back to bundled
-                    library",
+                    "System {} library not found; falling back to bundled library",
                     lib.name()
                 );
             }
@@ -240,8 +249,17 @@ impl SystemNativeLibs {
     }
 
     /// Apply JVM arguments, override LWJGL 3 native libraries, and skip already overridden arguments.
-    pub fn apply_jvm_args(&self, jvm_args: &mut Vec<String>) {
+    pub fn apply_jvm_args(&self, metadata: &VersionMetadata, jvm_args: &mut Vec<String>) {
+        let active_libs = metadata.active_libraries();
+
         for (&kind, path) in &self.libs {
+            if !active_libs
+                .iter()
+                .any(|lib| lib.name.starts_with(kind.maven_prefix()))
+            {
+                continue;
+            }
+
             let prefix = format!("-D{}=", kind.jvm_property());
 
             if jvm_args.iter().any(|arg| arg.starts_with(&prefix)) {
